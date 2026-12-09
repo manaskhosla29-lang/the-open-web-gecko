@@ -185,17 +185,10 @@
           <div class="space-y-1" id="sidebar-core-nav"></div>
         </div>
         <div>
-          <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Tools & Portal</div>
+          <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Tools &amp; Portal</div>
           <div class="space-y-1" id="sidebar-tools-nav"></div>
         </div>
       </nav>
-
-      <div class="p-3 border-t border-blue-500/15 space-y-2">
-        <button onclick="openAutoFillModal()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#0c1426] hover:bg-[#13203d] border border-blue-500/20 text-xs font-semibold text-sky-300 transition">
-          <span>Auto-Fill Credentials</span>
-          <span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15">Save</span>
-        </button>
-      </div>
     </aside>
 
     <div class="flex-1 flex flex-col main-with-sidebar min-w-0">
@@ -215,16 +208,11 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <!-- RED / GREEN PORTAL CONNECTION DOT BUTTON -->
           <button id="portal-status-btn" onclick="handleStatusDotClick()"
             class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0c1426] border border-blue-500/25 hover:border-sky-400/50 transition active:scale-95"
             title="Portal Connection Status">
             <span id="portal-status-dot" class="w-2.5 h-2.5 rounded-full bg-[#ff5252] shadow-[0_0_8px_#ff5252] shrink-0"></span>
             <span id="portal-status-text" class="text-xs font-semibold text-slate-200 whitespace-nowrap">Portal Off</span>
-          </button>
-
-          <button onclick="openAutoFillModal()" class="px-2.5 py-1.5 rounded-xl bg-[#0c1426] hover:bg-[#152242] border border-blue-500/20 text-xs font-medium text-sky-300 transition" title="Save NetID & Password for Auto-fill">
-            ID
           </button>
 
           <button onclick="logoutSession()" class="px-2.5 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-medium text-red-300 transition" title="Logout & Clear Data">
@@ -233,7 +221,6 @@
         </div>
       </header>
 
-      <!-- LIVE BACKGROUND SYNC BAR -->
       <div id="live-sync-banner" class="hidden px-4 sm:px-6 lg:px-8 py-2 bg-sky-500/10 border-b border-sky-400/20 text-xs text-sky-200 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2 h-2 rounded-full bg-sky-400 dot-pulse shrink-0"></span>
@@ -260,9 +247,8 @@
         <button onclick="closeMoreSheet()" class="text-sm text-sky-400 font-medium px-2 py-1">Close</button>
       </div>
       <div class="grid grid-cols-2 gap-3" id="more-sheet-grid"></div>
-      <div class="mt-4 pt-4 border-t border-blue-500/15 grid grid-cols-2 gap-3">
-        <button onclick="closeMoreSheet(); openPortalDirect();" class="p-3 rounded-2xl bg-[#0c1426] border border-blue-500/20 text-xs font-semibold text-sky-300">Open SRM Portal</button>
-        <button onclick="closeMoreSheet(); openAutoFillModal();" class="p-3 rounded-2xl bg-[#0c1426] border border-blue-500/20 text-xs font-semibold text-violet-300">Auto-Fill Login</button>
+      <div class="mt-4 pt-4 border-t border-blue-500/15">
+        <button onclick="closeMoreSheet(); openPortalDirect();" class="w-full p-3 rounded-2xl bg-[#0c1426] border border-blue-500/20 text-xs font-semibold text-sky-300">Open SRM Portal</button>
       </div>
     </div>
   </div>
@@ -360,7 +346,6 @@
 
     function hasAnySyncedData() {
       return !!(
-        portalData.syncedAt ||
         portalData.profile ||
         portalData.attendance.courses.length > 0 ||
         portalData.marks.length > 0 ||
@@ -369,9 +354,6 @@
       );
     }
 
-    /* -----------------------------------------------------------
-       NATIVE ANDROID BRIDGE HANDLERS (RED / GREEN DOT & AUTO-SYNC)
-       ----------------------------------------------------------- */
     function readNativeStatus() {
       if (!window.AndroidBridge) return;
       try {
@@ -395,7 +377,12 @@
       } else if (nativeStatus.connected) {
         dot.className = "w-2.5 h-2.5 rounded-full bg-[#00e676] shadow-[0_0_8px_#00e676] shrink-0";
         text.textContent = "Live";
-        banner.classList.add("hidden");
+        if (nativeStatus.statusText && nativeStatus.statusText.toLowerCase().includes("timed out")) {
+          banner.classList.remove("hidden");
+          bannerText.textContent = nativeStatus.statusText;
+        } else {
+          banner.classList.add("hidden");
+        }
       } else {
         dot.className = "w-2.5 h-2.5 rounded-full bg-[#ff5252] shadow-[0_0_8px_#ff5252] shrink-0";
         text.textContent = "Portal Off";
@@ -421,7 +408,7 @@
       if (!nativeStatus.connected) {
         window.AndroidBridge.openPortalLogin();
       } else {
-        showToast("Refreshing portal data...", "info");
+        showToast("Syncing all 6 portal tabs...", "info");
         window.AndroidBridge.syncNow();
       }
     }
@@ -445,49 +432,14 @@
           if (todayEntry && todayEntry.dayOrder) selectedDayOrder = todayEntry.dayOrder;
           renderNavigation();
           renderMainView();
-          showToast("Synced: " + found.length + " portal sections updated!", "success");
+          showToast("Synced: " + found.join(", "), "success");
+        } else {
+          showToast("Portal responded (" + rawHtml.length + " chars) but 0 tables matched. Tap Live to retry.", "error");
         }
+      } else {
+        showToast("No portal HTML captured yet. Tap Live to retry.", "error");
       }
     };
-
-    function openAutoFillModal() {
-      const savedId = window.AndroidBridge ? window.AndroidBridge.getSavedNetId() : "";
-      document.getElementById("modal-box").innerHTML = `
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-base font-bold text-white">Portal Auto-Fill Credentials</h3>
-          <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">X</button>
-        </div>
-        <p class="text-xs text-slate-400 mb-4">Optional: save your NetID &amp; Password on your phone so GeckoView auto-fills them when the red dot opens SRM Portal.</p>
-        <div class="space-y-3 mb-4">
-          <input id="af-user" type="text" value="${savedId}" placeholder="NetID (e.g. mk3277)"
-            class="w-full bg-[#070b17] border border-blue-500/25 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
-          <input id="af-pass" type="password" placeholder="Portal Password"
-            class="w-full bg-[#070b17] border border-blue-500/25 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <button onclick="clearAutoFillCreds()" class="px-3.5 py-2 rounded-xl bg-red-500/15 text-xs font-semibold text-red-300">Clear Saved</button>
-          <div class="flex gap-2">
-            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Cancel</button>
-            <button onclick="saveAutoFillCreds()" class="px-4 py-2 rounded-xl cw-grad text-xs font-semibold text-white">Save</button>
-          </div>
-        </div>
-      `;
-      document.getElementById("modal-backdrop").classList.remove("hidden");
-    }
-
-    function saveAutoFillCreds() {
-      const u = document.getElementById("af-user").value.trim();
-      const p = document.getElementById("af-pass").value;
-      if (window.AndroidBridge) window.AndroidBridge.saveCredentials(u, p);
-      closeModal();
-      showToast(u ? "Saved auto-fill credentials on device." : "Cleared credentials.", "success");
-    }
-
-    function clearAutoFillCreds() {
-      if (window.AndroidBridge) window.AndroidBridge.saveCredentials("", "");
-      closeModal();
-      showToast("Cleared saved auto-fill credentials.", "info");
-    }
 
     function logoutSession() {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
@@ -498,8 +450,12 @@
       showToast("Logged out & cleared portal cookies.", "info");
     }
 
+    function cleanText(el) {
+      return (el ? el.textContent : "").replace(/\s+/g, " ").trim();
+    }
+
     /* -----------------------------------------------------------
-       SRMIST PORTAL HTML PARSER
+       SRMIST PORTAL HTML PARSER (RESILIENT TO MOBILE MARKUP)
        ----------------------------------------------------------- */
     function parsePortalHtmlBundle(rawHtml) {
       const parser = new DOMParser();
@@ -507,12 +463,21 @@
       const found = [];
 
       Array.from(doc.querySelectorAll("table")).forEach(tbl => {
-        const headers = Array.from(tbl.querySelectorAll("thead th")).map(th => th.textContent.trim().toLowerCase());
-        if (headers.includes("code") && headers.includes("max. hours") && headers.includes("att. hours")) {
+        let headerNodes = Array.from(tbl.querySelectorAll("thead th, thead td"));
+        if (!headerNodes.length) {
+          const firstRow = tbl.querySelector("tr");
+          if (firstRow) headerNodes = Array.from(firstRow.querySelectorAll("th, td"));
+        }
+        const headers = headerNodes.map(th => cleanText(th).toLowerCase());
+        const bodyRows = Array.from(tbl.querySelectorAll("tbody tr")).length
+          ? Array.from(tbl.querySelectorAll("tbody tr"))
+          : Array.from(tbl.querySelectorAll("tr")).slice(1);
+
+        if (headers.some(h => h.includes("code")) && headers.some(h => h.includes("max. hours")) && headers.some(h => h.includes("att. hours"))) {
           const courses = [];
           let totalRow = null;
-          Array.from(tbl.querySelectorAll("tbody tr")).forEach(tr => {
-            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.trim());
+          bodyRows.forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(cleanText);
             if (tds.length >= 7) {
               if (tds[0].toLowerCase() === "total") {
                 totalRow = {
@@ -545,14 +510,14 @@
               const m = headerCard.textContent.match(/During the Period:\s*(.+)/i);
               if (m) portalData.attendance.period = m[1].replace(/\s+/g, " ").trim();
             }
-            found.push("Attendance");
+            if (!found.includes("Attendance")) found.push("Attendance");
           }
         }
 
-        if (headers.includes("month / year") && headers.includes("present") && headers.includes("absent")) {
+        if (headers.some(h => h.includes("month / year")) && headers.some(h => h.includes("present")) && headers.some(h => h.includes("absent"))) {
           const monthly = [];
-          Array.from(tbl.querySelectorAll("tbody tr")).forEach(tr => {
-            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.trim());
+          bodyRows.forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(cleanText);
             if (tds.length >= 3) {
               monthly.push({ month: tds[0], present: parseFloat(tds[1]) || 0, absent: parseFloat(tds[2]) || 0 });
             }
@@ -560,29 +525,29 @@
           if (monthly.length > 0) portalData.attendance.monthly = monthly;
         }
 
-        if (headers.includes("code") && headers.includes("description") && headers.some(h => h.includes("mark / max"))) {
+        if (headers.some(h => h.includes("code")) && headers.some(h => h.includes("description")) && headers.some(h => h.includes("mark / max"))) {
           const marks = [];
-          Array.from(tbl.querySelectorAll("tbody tr")).forEach(tr => {
+          bodyRows.forEach(tr => {
             const tds = Array.from(tr.querySelectorAll("td"));
             if (tds.length >= 3) {
-              const code = tds[0].textContent.trim();
-              const name = tds[1].textContent.trim();
-              const parts = tds[2].textContent.trim().split("/");
+              const code = cleanText(tds[0]);
+              const name = cleanText(tds[1]);
+              const parts = cleanText(tds[2]).split("/");
               const obtained = parseFloat(parts[0]) || 0;
               const max = parseFloat(parts[1]) || 0;
-              marks.push({ code, name, obtained, max });
+              if (code) marks.push({ code, name, obtained, max });
             }
           });
           if (marks.length > 0) {
             portalData.marks = marks;
-            found.push("Internal Marks");
+            if (!found.includes("Marks")) found.push("Marks");
           }
         }
 
-        if (headers.includes("course code") && headers.includes("course name") && headers.includes("assigned faculty")) {
+        if (headers.some(h => h.includes("course code")) && headers.some(h => h.includes("course name")) && headers.some(h => h.includes("assigned faculty"))) {
           const courses = [];
-          Array.from(tbl.querySelectorAll("tbody tr")).forEach(tr => {
-            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.replace(/\s+/g, " ").trim());
+          bodyRows.forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(cleanText);
             if (tds.length >= 8) {
               courses.push({
                 code: tds[0], name: tds[1], credit: parseFloat(tds[2]) || 0,
@@ -592,7 +557,7 @@
           });
           if (courses.length > 0) {
             portalData.timetable.courses = courses;
-            found.push("Timetable");
+            if (!found.includes("Timetable")) found.push("Timetable");
           }
         }
       });
@@ -610,7 +575,7 @@
           const hours = hourThs.map(th => th.textContent.replace(/\s+/g, "").trim());
           const subjectGrid = {};
           Array.from(gridTable.querySelectorAll("tbody tr")).forEach(tr => {
-            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.trim());
+            const tds = Array.from(tr.querySelectorAll("td")).map(cleanText);
             if (tds.length >= 2) {
               const dm = tds[0].match(/Day\s*(\d+)/i);
               if (dm) subjectGrid[parseInt(dm[1], 10)] = tds.slice(1);
@@ -619,6 +584,7 @@
           if (Object.keys(subjectGrid).length > 0) {
             portalData.timetable.hours = hours;
             portalData.timetable.subjectGrid = subjectGrid;
+            if (!found.includes("Timetable")) found.push("Timetable");
           }
         }
       }
@@ -629,7 +595,7 @@
         if (slotTable) {
           const slotGrid = {};
           Array.from(slotTable.querySelectorAll("tbody tr")).forEach(tr => {
-            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.replace(/\s+/g, " ").trim());
+            const tds = Array.from(tr.querySelectorAll("td")).map(cleanText);
             if (tds.length >= 2) {
               const dm = tds[0].match(/Day\s*(\d+)/i);
               if (dm) slotGrid[parseInt(dm[1], 10)] = tds.slice(1);
@@ -645,13 +611,13 @@
         acRows.forEach(tr => {
           const tds = Array.from(tr.querySelectorAll("td"));
           if (tds.length >= 6) {
-            const date = tds[0].getAttribute("data-date")?.trim() || tds[0].textContent.replace(/Today/i, "").trim();
-            const day = tds[1].textContent.trim();
-            const status = tds[2].textContent.trim();
-            const week = tds[3].textContent.trim();
-            const doMatch = tds[4].textContent.trim().match(/Day\s*(\d+)/i);
+            const date = tds[0].getAttribute("data-date")?.trim() || cleanText(tds[0]).replace(/Today/i, "").trim();
+            const day = cleanText(tds[1]);
+            const status = cleanText(tds[2]);
+            const week = cleanText(tds[3]);
+            const doMatch = cleanText(tds[4]).match(/Day\s*(\d+)/i);
             const dayOrder = doMatch ? parseInt(doMatch[1], 10) : null;
-            const remarks = tds[5].textContent.trim();
+            const remarks = cleanText(tds[5]);
             days.push({ date, day, status, week, dayOrder, remarks });
           }
         });
@@ -659,7 +625,7 @@
           const working = days.filter(d => d.status.toLowerCase().includes("working")).length;
           const holidays = days.length - working;
           portalData.calendar = { summary: { working, holidays, total: days.length }, days };
-          found.push("Academic Calendar");
+          if (!found.includes("Calendar")) found.push("Calendar");
         }
       }
 
@@ -667,18 +633,18 @@
       let profileObj = portalData.profile || { general: {}, personal: {}, parent: {}, address: {} };
       let foundProfile = false;
       cards.forEach(card => {
-        const hdr = card.querySelector(".card-header")?.textContent.trim().toLowerCase() || "";
+        const hdr = cleanText(card.querySelector(".card-header")).toLowerCase();
         const target =
           hdr.includes("general details") ? "general" :
           hdr.includes("personal details") ? "personal" :
           hdr.includes("parent details") ? "parent" :
           hdr.includes("address") ? "address" : null;
         if (target) {
-          Array.from(card.querySelectorAll("tbody tr")).forEach(tr => {
+          Array.from(card.querySelectorAll("tr")).forEach(tr => {
             const tds = Array.from(tr.querySelectorAll("td"));
             if (tds.length >= 2) {
-              const k = tds[0].textContent.trim();
-              const v = tds[1].textContent.trim();
+              const k = cleanText(tds[0]);
+              const v = cleanText(tds[1]);
               if (k) {
                 profileObj[target][k] = v;
                 foundProfile = true;
@@ -689,16 +655,16 @@
       });
       if (foundProfile) {
         portalData.profile = profileObj;
-        found.push("Profile");
+        if (!found.includes("Profile")) found.push("Profile");
       }
 
-      if (rawHtml.includes("PROVISIONAL RESULTS")) {
-        if (rawHtml.includes("No online results found")) {
+      if (/provisional results/i.test(rawHtml)) {
+        if (/no online results found/i.test(rawHtml)) {
           portalData.results = { status: "none", message: "No online results found yet on sp.srmist.edu.in.", rows: [] };
         } else {
           portalData.results = { status: "published", message: "Provisional results synced.", rows: [] };
         }
-        found.push("Results");
+        if (!found.includes("Results")) found.push("Results");
       }
 
       if (found.length > 0) {
@@ -708,9 +674,6 @@
       return found;
     }
 
-    /* -----------------------------------------------------------
-       ACADEMIC CALCULATIONS
-       ----------------------------------------------------------- */
     function getCourseCredit(code) {
       const row = portalData.timetable.courses.find(c => c.code === code);
       return row && row.credit ? Number(row.credit) : 3;
@@ -794,9 +757,6 @@
       return portalData.calendar.days.find(d => d.date === getTodayDDMMYYYY()) || null;
     }
 
-    /* -----------------------------------------------------------
-       NAVIGATION & VIEWS
-       ----------------------------------------------------------- */
     const CORE_NAV = [
       { id: "dashboard", label: "Dashboard", icon: "home" },
       { id: "attendance", label: "Attendance", icon: "percent" },
@@ -823,7 +783,7 @@
 
     function renderNavigation() {
       const name = portalData.profile?.general?.["Student Name"] || "SRM Student";
-      const reg = portalData.profile?.general?.["Register No."] || (portalData.syncedAt ? "Synced" : "Tap red dot to sign in");
+      const reg = portalData.profile?.general?.["Register No."] || (portalData.syncedAt ? "Synced" : "Tap status dot to sync");
       const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "ST";
       document.getElementById("sidebar-avatar").textContent = initials;
       document.getElementById("sidebar-user-name").textContent = name;
@@ -889,7 +849,6 @@
           <p class="text-xs sm:text-sm text-slate-400 mt-1.5 mb-5">${desc}</p>
           <div class="flex flex-wrap justify-center gap-2.5">
             <button onclick="handleStatusDotClick()" class="px-5 py-2.5 rounded-xl cw-grad text-xs font-semibold text-white">Open SRM Portal &amp; Sync</button>
-            <button onclick="openAutoFillModal()" class="px-4 py-2.5 rounded-xl bg-[#0c1426] border border-blue-500/25 text-xs font-semibold text-sky-300">Set Auto-Fill Login</button>
           </div>
         </div>
       `;
@@ -918,7 +877,7 @@
       if (!hasAnySyncedData()) {
         return renderEmptyState(
           "Connect SRM Student Portal",
-          "Tap the red status dot above (or the button below) to sign in with CAPTCHA once. The Open Web will automatically sync all 6 tabs and keep them refreshed every 10 minutes."
+          "Tap the status dot above (or the button below) to sign in with CAPTCHA or sync all 6 portal tabs onto your dashboard."
         );
       }
 
@@ -1600,9 +1559,6 @@
       `;
     }
 
-    /* -----------------------------------------------------------
-       MODALS & TOASTS
-       ----------------------------------------------------------- */
     function openSGPAInfoModal() {
       document.getElementById("modal-box").innerHTML = `
         <div class="flex items-center justify-between mb-4">
@@ -1697,7 +1653,7 @@
       el.className = "pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md animate-view " + (styles[type] || styles.info);
       el.textContent = msg;
       container.appendChild(el);
-      setTimeout(() => el.remove(), 3400);
+      setTimeout(() => el.remove(), 4200);
     }
 
     window.addEventListener("DOMContentLoaded", () => {

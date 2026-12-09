@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
 
     private static final long AUTO_SYNC_INTERVAL_MS = 10L * 60L * 1000L; // 10 minutes
     private static final long RESUME_MIN_GAP_MS = 60_000L;               // 1 minute
-    private static final long STEP_TIMEOUT_MS = 15_000L;                 // 15 seconds
+    private static final long STEP_TIMEOUT_MS = 18_000L;                 // 18 seconds per step
 
     private static final int[] FORM_IDS = new int[]{17, 9, 13, 10, 129, 24};
     private static final String[] SECTION_NAMES = new String[]{
@@ -61,14 +61,6 @@ public class MainActivity extends Activity {
             "Timetable",
             "Academic Calendar",
             "Provisional Results"
-    };
-    private static final String[] READY_SELECTORS = new String[]{
-            "#divMainDetails .card",
-            "#divMainDetails table",
-            "#divMainDetails table",
-            "#divMainDetails table",
-            "tr.ac-tr",
-            "#divMainDetails .card"
     };
 
     private WebView uiWebView;
@@ -97,29 +89,25 @@ public class MainActivity extends Activity {
     private long lastCheckEpochMs = 0L;
 
     private final Runnable watchdogRunnable = () -> {
-        if (isSyncing) {
-            if (htmlBundle.length() > 100) {
-                finishSync();
+        if (isSyncing && htmlBundle.length() > 100) {
+            finishSync();
+        } else if (isSyncing) {
+            isChecking = false;
+            isSyncing = false;
+            syncWanted = false;
+            syncStep = -1;
+            statusText = "Sync timed out - tap dot to retry";
+            if (isPortalVisible) {
+                showDashboardView();
             } else {
-                String stuckOn = (syncStep >= 0 && syncStep < SECTION_NAMES.length)
-                        ? SECTION_NAMES[syncStep] : "portal";
-                isSyncing = false;
-                isChecking = false;
-                syncWanted = false;
-                syncStep = -1;
-                statusText = "Sync timed out on " + stuckOn + " - tap dot to retry";
-                if (isPortalVisible) {
-                    showDashboardView();
-                }
                 notifyUiStatus();
-                notifyUiToast(statusText, "error");
             }
         } else if (isChecking) {
             isChecking = false;
             syncWanted = false;
             syncStep = -1;
             isConnected = false;
-            statusText = "Portal check timed out - tap red dot to sign in";
+            statusText = "Portal check timed out - tap dot to sign in";
             notifyUiStatus();
         }
     };
@@ -163,7 +151,9 @@ public class MainActivity extends Activity {
         Button backBtn = findViewById(R.id.portal_back_btn);
 
         reloadBtn.setOnClickListener(v -> {
-            if (portalSession != null && !isSyncing) {
+            if (portalSession != null) {
+                portalContainer.setVisibility(View.VISIBLE);
+                ensureSessionAttached();
                 portalStatusLabel.setText("Reloading SRM Portal...");
                 portalSession.loadUri(LOGIN_URL);
             }
@@ -198,6 +188,15 @@ public class MainActivity extends Activity {
         uiWebView.loadUrl("file:///android_asset/ui/index.html");
     }
 
+    private void ensureSessionAttached() {
+        if (geckoView != null && portalSession != null && geckoView.getSession() != portalSession) {
+            geckoView.setSession(portalSession);
+        }
+        if (portalSession != null) {
+            portalSession.setActive(true);
+        }
+    }
+
     private void setupGeckoPortal() {
         geckoRuntime = GeckoRuntime.getDefault(this);
         portalSession = new GeckoSession();
@@ -209,21 +208,26 @@ public class MainActivity extends Activity {
 
             @Override
             public GeckoResult<String> onLoadError(GeckoSession session, String uri, WebRequestError error) {
-                // Only fail the initial background check; ignore transient navigation errors mid-sync
-                if (isChecking && !isSyncing) {
+                if (isChecking || isSyncing) {
                     mainHandler.removeCallbacks(watchdogRunnable);
                     isChecking = false;
+                    isSyncing = false;
                     syncWanted = false;
                     syncStep = -1;
                     isConnected = false;
                     statusText = "Offline or portal unreachable";
-                    notifyUiStatus();
+                    if (isPortalVisible) {
+                        showDashboardView();
+                    } else {
+                        notifyUiStatus();
+                    }
                 }
                 return null;
             }
         });
 
         portalSession.open(geckoRuntime);
+        geckoView.setSession(portalSession);
         portalSession.setActive(true);
 
         geckoRuntime.getWebExtensionController()
@@ -254,42 +258,27 @@ public class MainActivity extends Activity {
         isChecking = false;
         mainHandler.removeCallbacks(watchdogRunnable);
 
-        portalStatusLabel.setText("SRM Portal - Enter CAPTCHA & Login");
+        portalStatusLabel.setText(forceLoginUrl ? "SRM Portal - Enter CAPTCHA & Login" : "Syncing SRM Portal...");
         uiWebView.setVisibility(View.GONE);
         portalContainer.setVisibility(View.VISIBLE);
+        ensureSessionAttached();
 
-        if (geckoView.getSession() != portalSession) {
-            if (geckoView.getSession() != null) {
-                geckoView.releaseSession();
-            }
-            geckoView.setSession(portalSession);
-        }
-        portalSession.setActive(true);
-
-        if (forceLoginUrl) {
+        if (forceLoginUrl && portalSession != null) {
             portalSession.loadUri(LOGIN_URL);
         }
     }
 
     private void showDashboardView() {
         isPortalVisible = false;
-        portalContainer.setVisibility(View.GONE);
+        portalContainer.setVisibility(View.INVISIBLE);
         uiWebView.setVisibility(View.VISIBLE);
-        if (geckoView.getSession() != null) {
-            geckoView.releaseSession();
-        }
-        // Re-activate headless session on next tick after releaseSession completes
-        mainHandler.post(() -> {
-            if (portalSession != null && !isDestroyed()) {
-                portalSession.setActive(true);
-            }
-        });
+        ensureSessionAttached();
         notifyUiStatus();
     }
 
-    private void triggerPortalCheckAndSync(boolean manual) {
+    private void triggerPortalCheckAndSync(boolean showPortalWhileSyncing) {
         if (!extensionReady || portalSession == null) return;
-        if (isPortalVisible) return;
+        if (isPortalVisible && !showPortalWhileSyncing) return;
 
         lastCheckEpochMs = System.currentTimeMillis();
         isChecking = true;
@@ -297,11 +286,18 @@ public class MainActivity extends Activity {
         syncWanted = true;
         syncStep = -1;
         htmlBundle.setLength(0);
-        statusText = manual ? "Checking portal & syncing..." : "Checking portal session...";
+        statusText = showPortalWhileSyncing ? "Opening portal to sync..." : "Checking portal session...";
+
+        if (showPortalWhileSyncing) {
+            isPortalVisible = true;
+            portalStatusLabel.setText(statusText);
+            uiWebView.setVisibility(View.GONE);
+            portalContainer.setVisibility(View.VISIBLE);
+        }
         notifyUiStatus();
 
         resetWatchdog();
-        portalSession.setActive(true);
+        ensureSessionAttached();
         portalSession.loadUri(HOME_URL);
     }
 
@@ -326,51 +322,50 @@ public class MainActivity extends Activity {
 
                 if (isPortalVisible) {
                     portalStatusLabel.setText("SRM Portal - Enter CAPTCHA & Login");
-                    String savedUser = prefs.getString("saved_user", "");
-                    String savedPass = prefs.getString("saved_pass", "");
-                    if (!savedUser.isEmpty() || !savedPass.isEmpty()) {
-                        reply.put("action", "AUTOFILL");
-                        reply.put("username", savedUser);
-                        reply.put("password", savedPass);
-                    } else {
-                        reply.put("action", "NONE");
-                    }
                 } else {
                     syncWanted = false;
-                    reply.put("action", "NONE");
                 }
+                reply.put("action", "NONE");
                 return GeckoResult.fromValue(reply);
             }
 
             if ("LOGGED_IN".equals(type)) {
                 isConnected = true;
                 isChecking = false;
-                String incomingHtml = msg.optString("html", "");
 
                 if (syncWanted && syncStep == -1) {
-                    // Stay on visible GeckoView until all 6 tabs finish so GeckoView never stalls
                     isSyncing = true;
                     syncStep = 0;
                     htmlBundle.setLength(0);
-                    if (!incomingHtml.isEmpty()) {
-                        htmlBundle.append("\n").append(incomingHtml);
+
+                    String initialHtml = msg.optString("html", "");
+                    if (!initialHtml.isEmpty()) {
+                        htmlBundle.append("\n").append(initialHtml);
                     }
+
+                    // Show portal while rapidly stepping through all 6 subpages so GeckoView renders every tab reliably
+                    if (!isPortalVisible) {
+                        isPortalVisible = true;
+                        uiWebView.setVisibility(View.GONE);
+                        portalContainer.setVisibility(View.VISIBLE);
+                        ensureSessionAttached();
+                    }
+
                     statusText = "Syncing " + SECTION_NAMES[0] + " (1/" + FORM_IDS.length + ")...";
-                    if (isPortalVisible) {
-                        portalStatusLabel.setText(statusText);
-                    }
+                    portalStatusLabel.setText(statusText);
                     notifyUiStatus();
                     resetWatchdog();
 
                     reply.put("action", "NAVIGATE_FORM");
                     reply.put("formId", FORM_IDS[0]);
-                    reply.put("readySelector", READY_SELECTORS[0]);
+                    reply.put("step", 0);
                     return GeckoResult.fromValue(reply);
                 }
 
                 if (isSyncing && syncStep >= 0 && syncStep < FORM_IDS.length) {
-                    if (!incomingHtml.isEmpty()) {
-                        htmlBundle.append("\n").append(incomingHtml);
+                    String sectionHtml = msg.optString("html", "");
+                    if (!sectionHtml.isEmpty()) {
+                        htmlBundle.append("\n").append(sectionHtml);
                     }
                     syncStep++;
                     if (syncStep < FORM_IDS.length) {
@@ -383,7 +378,7 @@ public class MainActivity extends Activity {
 
                         reply.put("action", "NAVIGATE_FORM");
                         reply.put("formId", FORM_IDS[syncStep]);
-                        reply.put("readySelector", READY_SELECTORS[syncStep]);
+                        reply.put("step", syncStep);
                         return GeckoResult.fromValue(reply);
                     } else {
                         finishSync();
@@ -420,7 +415,6 @@ public class MainActivity extends Activity {
             prefs.edit().putString("last_sync_time", lastSyncTime).apply();
         }
         statusText = "Synced " + lastSyncTime;
-
         if (isPortalVisible) {
             showDashboardView();
         }
@@ -443,17 +437,6 @@ public class MainActivity extends Activity {
             if (uiWebView != null) {
                 uiWebView.evaluateJavascript(
                         "if(window.onNativeSyncComplete){window.onNativeSyncComplete();}",
-                        null
-                );
-            }
-        });
-    }
-
-    private void notifyUiToast(String msg, String type) {
-        runOnUiThread(() -> {
-            if (uiWebView != null) {
-                uiWebView.evaluateJavascript(
-                        "if(typeof showToast==='function'){showToast(" + JSONObject.quote(msg) + "," + JSONObject.quote(type) + ");}",
                         null
                 );
             }
@@ -489,6 +472,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        ensureSessionAttached();
         long now = System.currentTimeMillis();
         if (extensionReady && !isPortalVisible && !isSyncing && !isChecking
                 && (now - lastCheckEpochMs > RESUME_MIN_GAP_MS)) {
@@ -499,7 +483,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (isPortalVisible) {
-            if (canPortalGoBack && portalSession != null && !isSyncing) {
+            if (canPortalGoBack && portalSession != null) {
                 portalSession.goBack();
             } else {
                 showDashboardView();
@@ -562,19 +546,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getLatestHtmlBundle() {
             return latestHtmlBundle != null ? latestHtmlBundle : "";
-        }
-
-        @JavascriptInterface
-        public void saveCredentials(String username, String password) {
-            prefs.edit()
-                    .putString("saved_user", username != null ? username.trim() : "")
-                    .putString("saved_pass", password != null ? password : "")
-                    .apply();
-        }
-
-        @JavascriptInterface
-        public String getSavedNetId() {
-            return prefs.getString("saved_user", "");
         }
 
         @JavascriptInterface
