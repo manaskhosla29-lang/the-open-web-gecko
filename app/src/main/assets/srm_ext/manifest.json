@@ -1,0 +1,27 @@
+{
+  "manifest_version": 2,
+  "name": "The Open Web SRM Bridge",
+  "version": "1.0",
+  "description": "Connects SRM Student Portal in GeckoView to The Open Web UI",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "srm-bridge@openweb.srm.in"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons",
+    "https://sp.srmist.edu.in/*"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://sp.srmist.edu.in/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

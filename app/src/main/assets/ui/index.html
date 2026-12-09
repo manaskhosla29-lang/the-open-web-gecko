@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>The Open Web - Free SRM Portal</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+              display: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+              mono: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif']
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #05050d;
+      color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+    .safe-bottom { bottom: max(1rem, env(safe-area-inset-bottom)); }
+
+    .cosmic-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 88% 8%, rgba(110, 45, 220, 0.22) 0%, rgba(110, 45, 220, 0) 45%),
+        radial-gradient(circle at 12% 16%, rgba(34, 152, 246, 0.14) 0%, rgba(34, 152, 246, 0) 42%),
+        radial-gradient(circle at 50% 96%, rgba(124, 77, 255, 0.08) 0%, rgba(5, 5, 13, 0) 46%),
+        #05050d;
+      pointer-events: none;
+    }
+
+    .cw-card {
+      background: linear-gradient(180deg, rgba(16, 26, 48, 0.9) 0%, rgba(12, 20, 38, 0.96) 100%);
+      border: 1px solid rgba(110, 150, 255, 0.16);
+      border-radius: 20px;
+      backdrop-filter: blur(14px);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .cw-card-hover:hover {
+      border-color: rgba(34, 152, 246, 0.36);
+      box-shadow: 0 12px 32px -12px rgba(34, 152, 246, 0.2);
+    }
+
+    .cw-grad { background: linear-gradient(135deg, #2298f6 0%, #5b6cf9 50%, #7c4dff 100%); }
+    .cw-grad-bar { background: linear-gradient(90deg, #2298f6 0%, #5b6cf9 55%, #7c4dff 100%); }
+
+    .brand-wordmark {
+      letter-spacing: -0.02em;
+      font-weight: 800;
+      background: linear-gradient(90deg, #ffffff 0%, #bae6fd 55%, #ddd6fe 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .cw-sidebar {
+      width: 250px;
+      background: rgba(8, 12, 24, 0.92);
+      backdrop-filter: blur(20px);
+      border-right: 1px solid rgba(110, 150, 255, 0.14);
+    }
+
+    @media (min-width: 900px) {
+      .desktop-only { display: flex !important; }
+      .mobile-only { display: none !important; }
+      .main-with-sidebar { padding-left: 250px; }
+    }
+    @media (max-width: 899px) {
+      .desktop-only { display: none !important; }
+      .mobile-only { display: flex !important; }
+      .main-with-sidebar { padding-left: 0; }
+    }
+
+    .cw-bottom-nav {
+      background: rgba(14, 20, 42, 0.92);
+      backdrop-filter: blur(22px);
+      border: 1px solid rgba(124, 77, 255, 0.32);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), 0 0 22px rgba(34, 152, 246, 0.14);
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view { animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .wavy-ring-spin { transform-origin: center; animation: slowSpin 28s linear infinite; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .dot-pulse { animation: pulseDot 1.2s ease-in-out infinite; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(30, 41, 59, 0.9);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #2298f6, #7c4dff);
+      cursor: pointer;
+      border: 2px solid #ffffff;
+    }
+
+    .blur-private {
+      filter: blur(6px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+  </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <div class="cosmic-bg"></div>
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none safe-top"></div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="min-h-screen flex">
+
+    <aside class="desktop-only flex-col fixed inset-y-0 left-0 cw-sidebar z-30">
+      <div class="p-5 flex items-center gap-3 border-b border-blue-500/15">
+        <div class="w-9 h-9 shrink-0" id="sidebar-logo-slot"></div>
+        <div class="leading-tight">
+          <div class="brand-wordmark text-base">The Open Web</div>
+          <div class="text-[11px] text-sky-400 font-medium">GeckoView Live Portal</div>
+        </div>
+      </div>
+
+      <div class="px-3.5 pt-4 pb-2">
+        <button onclick="navigate('profile')" class="w-full flex items-center gap-3 p-2.5 rounded-2xl bg-[#0c1426] border border-blue-500/20 hover:border-sky-400/40 transition text-left">
+          <div id="sidebar-avatar" class="w-9 h-9 rounded-xl cw-grad flex items-center justify-center font-bold text-xs text-white shrink-0">--</div>
+          <div class="min-w-0 flex-1">
+            <div id="sidebar-user-name" class="text-xs font-semibold text-white truncate">Not Synced</div>
+            <div id="sidebar-user-reg" class="text-[11px] text-slate-400 truncate">Tap status dot to sign in</div>
+          </div>
+        </button>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto px-3 py-2 space-y-5">
+        <div>
+          <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Academics</div>
+          <div class="space-y-1" id="sidebar-core-nav"></div>
+        </div>
+        <div>
+          <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Tools & Portal</div>
+          <div class="space-y-1" id="sidebar-tools-nav"></div>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-blue-500/15 space-y-2">
+        <button onclick="openAutoFillModal()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#0c1426] hover:bg-[#13203d] border border-blue-500/20 text-xs font-semibold text-sky-300 transition">
+          <span>Auto-Fill Credentials</span>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15">Save</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col main-with-sidebar min-w-0">
+
+      <header class="sticky top-0 z-30 bg-[#05050d]/90 backdrop-blur-xl border-b border-blue-500/15 px-4 sm:px-6 lg:px-8 pb-3 safe-top flex items-center justify-between gap-2">
+        <div class="mobile-only items-center gap-2.5 cursor-pointer" onclick="navigate('dashboard')">
+          <div class="w-8 h-8" id="mobile-logo-slot"></div>
+          <div class="leading-tight">
+            <div class="brand-wordmark text-sm">The Open Web</div>
+            <div class="text-[10px] text-sky-400 font-medium">Free SRM Portal</div>
+          </div>
+        </div>
+
+        <div class="desktop-only items-center gap-3">
+          <span id="topbar-view-title" class="text-sm font-bold text-white">Dashboard</span>
+          <span id="topbar-sync-pill" class="px-2.5 py-1 rounded-full text-[11px] font-medium border border-blue-500/25 bg-[#0c1426] text-slate-300">Not Synced</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- RED / GREEN PORTAL CONNECTION DOT BUTTON -->
+          <button id="portal-status-btn" onclick="handleStatusDotClick()"
+            class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0c1426] border border-blue-500/25 hover:border-sky-400/50 transition active:scale-95"
+            title="Portal Connection Status">
+            <span id="portal-status-dot" class="w-2.5 h-2.5 rounded-full bg-[#ff5252] shadow-[0_0_8px_#ff5252] shrink-0"></span>
+            <span id="portal-status-text" class="text-xs font-semibold text-slate-200 whitespace-nowrap">Portal Off</span>
+          </button>
+
+          <button onclick="openAutoFillModal()" class="px-2.5 py-1.5 rounded-xl bg-[#0c1426] hover:bg-[#152242] border border-blue-500/20 text-xs font-medium text-sky-300 transition" title="Save NetID & Password for Auto-fill">
+            ID
+          </button>
+
+          <button onclick="logoutSession()" class="px-2.5 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-medium text-red-300 transition" title="Logout & Clear Data">
+            Logout
+          </button>
+        </div>
+      </header>
+
+      <!-- LIVE BACKGROUND SYNC BAR -->
+      <div id="live-sync-banner" class="hidden px-4 sm:px-6 lg:px-8 py-2 bg-sky-500/10 border-b border-sky-400/20 text-xs text-sky-200 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-sky-400 dot-pulse shrink-0"></span>
+          <span id="live-sync-banner-text" class="truncate font-medium">Checking portal session...</span>
+        </div>
+        <span class="text-[10px] text-sky-300/80 shrink-0">Auto-sync: 10m</span>
+      </div>
+
+      <main id="main-content" class="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-28 lg:pb-12"></main>
+    </div>
+  </div>
+
+  <!-- MOBILE FLOATING PILL BOTTOM NAV -->
+  <div id="mobile-nav-wrap" class="mobile-only fixed inset-x-4 z-40 justify-center pointer-events-none safe-bottom">
+    <nav id="mobile-bottom-nav" class="cw-bottom-nav pointer-events-auto w-full max-w-md rounded-full px-3 py-2 grid grid-cols-5 items-center"></nav>
+  </div>
+
+  <!-- MOBILE "MORE" BOTTOM SHEET -->
+  <div id="more-sheet-backdrop" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end justify-center p-0 sm:p-4" onclick="if(event.target===this) closeMoreSheet()">
+    <div class="w-full max-w-lg bg-[#080f20] border-t sm:border border-blue-500/25 rounded-t-3xl sm:rounded-3xl p-5 pb-8 animate-view max-h-[85vh] overflow-y-auto">
+      <div class="w-10 h-1 bg-slate-600/60 rounded-full mx-auto mb-4"></div>
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white">More Modules</h3>
+        <button onclick="closeMoreSheet()" class="text-sm text-sky-400 font-medium px-2 py-1">Close</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3" id="more-sheet-grid"></div>
+      <div class="mt-4 pt-4 border-t border-blue-500/15 grid grid-cols-2 gap-3">
+        <button onclick="closeMoreSheet(); openPortalDirect();" class="p-3 rounded-2xl bg-[#0c1426] border border-blue-500/20 text-xs font-semibold text-sky-300">Open SRM Portal</button>
+        <button onclick="closeMoreSheet(); openAutoFillModal();" class="p-3 rounded-2xl bg-[#0c1426] border border-blue-500/20 text-xs font-semibold text-violet-300">Auto-Fill Login</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GENERIC MODAL -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this) closeModal()">
+    <div id="modal-box" class="w-full max-w-xl cw-card p-5 sm:p-6 max-h-[90vh] overflow-y-auto animate-view shadow-2xl"></div>
+  </div>
+
+  <script>
+    function getLogoSvg(uid) {
+      return `
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+          <defs>
+            <linearGradient id="paintOne_${uid}" x1="8" y1="46" x2="54" y2="14" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="55%" stop-color="#2298f6"/>
+              <stop offset="100%" stop-color="#6366f1"/>
+            </linearGradient>
+            <linearGradient id="paintTwo_${uid}" x1="12" y1="54" x2="58" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#60a5fa"/>
+              <stop offset="50%" stop-color="#8b5cf6"/>
+              <stop offset="100%" stop-color="#c084fc"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="#0c152b" stroke="rgba(125, 175, 255, 0.22)" stroke-width="1.5"/>
+          <path d="M12 36 C19 16, 37 12, 52 21 C41 19, 26 24, 17 41 C15 44, 10 41, 12 36 Z" fill="url(#paintOne_${uid})"/>
+          <path d="M13 38 C20 20, 36 16, 51 21" stroke="url(#paintOne_${uid})" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M16 47 C26 32, 41 29, 53 35 C43 35, 30 39, 21 51 C19 53, 14 50, 16 47 Z" fill="url(#paintTwo_${uid})"/>
+          <path d="M17 48 C26 35, 40 32, 52 35" stroke="url(#paintTwo_${uid})" stroke-width="4.8" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    const ICONS = {
+      home: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>`,
+      percent: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>`,
+      marks: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/></svg>`,
+      timetable: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+      planner: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>`,
+      exam: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>`,
+      faculty: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+      cgpa: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="15.01"/></svg>`,
+      results: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
+      profile: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+      more: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>`
+    };
+
+    const STORAGE_KEY = "open_web_gecko_portal_v1";
+
+    function createEmptyState() {
+      return {
+        syncedAt: null,
+        profile: null,
+        attendance: { period: "", courses: [], total: null, monthly: [] },
+        marks: [],
+        timetable: { batch: "", hours: [], subjectGrid: {}, slotGrid: {}, courses: [] },
+        calendar: { summary: { working: 0, holidays: 0, total: 0 }, days: [] },
+        results: { status: "", message: "", rows: [] },
+        exams: [],
+        reminders: {},
+        cgpaSemesters: []
+      };
+    }
+
+    let portalData = loadPortalData();
+    let nativeStatus = { connected: false, checking: false, syncing: false, statusText: "Portal logged out", lastSync: "" };
+    let currentTab = "dashboard";
+    let useOdmlPct = false;
+    let sgpaMode = "projected";
+    let expectedRemainingPct = 90;
+    let expandedMarkCards = {};
+    let timetableView = "day";
+    let selectedDayOrder = 1;
+    let plannerMonthFilter = "ALL";
+    let holidaySimMode = false;
+    let selectedHolidayDates = [];
+    let blurPrivateInfo = false;
+
+    function loadPortalData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createEmptyState();
+        return { ...createEmptyState(), ...JSON.parse(raw) };
+      } catch (e) {
+        return createEmptyState();
+      }
+    }
+
+    function savePortalData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(portalData));
+      } catch (e) {}
+    }
+
+    function hasAnySyncedData() {
+      return !!(
+        portalData.syncedAt ||
+        portalData.profile ||
+        portalData.attendance.courses.length > 0 ||
+        portalData.marks.length > 0 ||
+        portalData.timetable.courses.length > 0 ||
+        portalData.calendar.days.length > 0
+      );
+    }
+
+    /* -----------------------------------------------------------
+       NATIVE ANDROID BRIDGE HANDLERS (RED / GREEN DOT & AUTO-SYNC)
+       ----------------------------------------------------------- */
+    function readNativeStatus() {
+      if (!window.AndroidBridge) return;
+      try {
+        nativeStatus = JSON.parse(window.AndroidBridge.getStatus());
+      } catch (e) {}
+      renderPortalStatusDot();
+    }
+
+    function renderPortalStatusDot() {
+      const dot = document.getElementById("portal-status-dot");
+      const text = document.getElementById("portal-status-text");
+      const banner = document.getElementById("live-sync-banner");
+      const bannerText = document.getElementById("live-sync-banner-text");
+      const pill = document.getElementById("topbar-sync-pill");
+
+      if (nativeStatus.syncing || nativeStatus.checking) {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-[#ffb300] shadow-[0_0_8px_#ffb300] dot-pulse shrink-0";
+        text.textContent = nativeStatus.syncing ? "Syncing" : "Checking";
+        banner.classList.remove("hidden");
+        bannerText.textContent = nativeStatus.statusText || "Syncing SRM Portal...";
+      } else if (nativeStatus.connected) {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-[#00e676] shadow-[0_0_8px_#00e676] shrink-0";
+        text.textContent = "Live";
+        banner.classList.add("hidden");
+      } else {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-[#ff5252] shadow-[0_0_8px_#ff5252] shrink-0";
+        text.textContent = "Portal Off";
+        banner.classList.add("hidden");
+      }
+
+      if (pill) {
+        pill.textContent = portalData.syncedAt
+          ? ("Synced " + portalData.syncedAt)
+          : (nativeStatus.lastSync ? ("Synced " + nativeStatus.lastSync) : "Not Synced");
+      }
+    }
+
+    function handleStatusDotClick() {
+      if (!window.AndroidBridge) {
+        showToast("Run inside the Android APK to connect to SRM Portal.", "info");
+        return;
+      }
+      if (nativeStatus.checking || nativeStatus.syncing) {
+        showToast(nativeStatus.statusText || "Sync in progress...", "info");
+        return;
+      }
+      if (!nativeStatus.connected) {
+        window.AndroidBridge.openPortalLogin();
+      } else {
+        showToast("Refreshing portal data...", "info");
+        window.AndroidBridge.syncNow();
+      }
+    }
+
+    function openPortalDirect() {
+      if (window.AndroidBridge) window.AndroidBridge.openPortal();
+    }
+
+    window.onNativeStatusUpdate = function () {
+      readNativeStatus();
+    };
+
+    window.onNativeSyncComplete = function () {
+      readNativeStatus();
+      if (!window.AndroidBridge) return;
+      const rawHtml = window.AndroidBridge.getLatestHtmlBundle();
+      if (rawHtml && rawHtml.trim().length > 0) {
+        const found = parsePortalHtmlBundle(rawHtml);
+        if (found.length > 0) {
+          const todayEntry = getTodayCalendarEntry();
+          if (todayEntry && todayEntry.dayOrder) selectedDayOrder = todayEntry.dayOrder;
+          renderNavigation();
+          renderMainView();
+          showToast("Synced: " + found.length + " portal sections updated!", "success");
+        }
+      }
+    };
+
+    function openAutoFillModal() {
+      const savedId = window.AndroidBridge ? window.AndroidBridge.getSavedNetId() : "";
+      document.getElementById("modal-box").innerHTML = `
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-white">Portal Auto-Fill Credentials</h3>
+          <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">X</button>
+        </div>
+        <p class="text-xs text-slate-400 mb-4">Optional: save your NetID &amp; Password on your phone so GeckoView auto-fills them when the red dot opens SRM Portal.</p>
+        <div class="space-y-3 mb-4">
+          <input id="af-user" type="text" value="${savedId}" placeholder="NetID (e.g. mk3277)"
+            class="w-full bg-[#070b17] border border-blue-500/25 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+          <input id="af-pass" type="password" placeholder="Portal Password"
+            class="w-full bg-[#070b17] border border-blue-500/25 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="clearAutoFillCreds()" class="px-3.5 py-2 rounded-xl bg-red-500/15 text-xs font-semibold text-red-300">Clear Saved</button>
+          <div class="flex gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Cancel</button>
+            <button onclick="saveAutoFillCreds()" class="px-4 py-2 rounded-xl cw-grad text-xs font-semibold text-white">Save</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
+    function saveAutoFillCreds() {
+      const u = document.getElementById("af-user").value.trim();
+      const p = document.getElementById("af-pass").value;
+      if (window.AndroidBridge) window.AndroidBridge.saveCredentials(u, p);
+      closeModal();
+      showToast(u ? "Saved auto-fill credentials on device." : "Cleared credentials.", "success");
+    }
+
+    function clearAutoFillCreds() {
+      if (window.AndroidBridge) window.AndroidBridge.saveCredentials("", "");
+      closeModal();
+      showToast("Cleared saved auto-fill credentials.", "info");
+    }
+
+    function logoutSession() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      portalData = createEmptyState();
+      if (window.AndroidBridge) window.AndroidBridge.logout();
+      renderNavigation();
+      renderMainView();
+      showToast("Logged out & cleared portal cookies.", "info");
+    }
+
+    /* -----------------------------------------------------------
+       SRMIST PORTAL HTML PARSER
+       ----------------------------------------------------------- */
+    function parsePortalHtmlBundle(rawHtml) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(rawHtml, "text/html");
+      const found = [];
+
+      Array.from(doc.querySelectorAll("table")).forEach(tbl => {
+        const headers = Array.from(tbl.querySelectorAll("thead th")).map(th => th.textContent.trim().toLowerCase());
+        if (headers.includes("code") && headers.includes("max. hours") && headers.includes("att. hours")) {
+          const courses = [];
+          let totalRow = null;
+          Array.from(tbl.querySelectorAll("tbody tr")).forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.trim());
+            if (tds.length >= 7) {
+              if (tds[0].toLowerCase() === "total") {
+                totalRow = {
+                  maxHours: parseFloat(tds[1]) || 0,
+                  attHours: parseFloat(tds[2]) || 0,
+                  absHours: parseFloat(tds[3]) || 0,
+                  avgPct: parseFloat(tds[4]) || 0,
+                  odmlPct: parseFloat(tds[5]) || 0,
+                  totalPct: parseFloat(tds[6]) || 0
+                };
+              } else if (tds.length >= 8) {
+                courses.push({
+                  code: tds[0],
+                  name: tds[1],
+                  maxHours: parseFloat(tds[2]) || 0,
+                  attHours: parseFloat(tds[3]) || 0,
+                  absHours: parseFloat(tds[4]) || 0,
+                  avgPct: parseFloat(tds[5]) || 0,
+                  odmlPct: parseFloat(tds[6]) || 0,
+                  totalPct: parseFloat(tds[7]) || 0
+                });
+              }
+            }
+          });
+          if (courses.length > 0) {
+            portalData.attendance.courses = courses;
+            portalData.attendance.total = totalRow;
+            const headerCard = tbl.closest(".card")?.querySelector(".card-header");
+            if (headerCard) {
+              const m = headerCard.textContent.match(/During the Period:\s*(.+)/i);
+              if (m) portalData.attendance.period = m[1].replace(/\s+/g, " ").trim();
+            }
+            found.push("Attendance");
+          }
+        }
+
+        if (headers.includes("month / year") && headers.includes("present") && headers.includes("absent")) {
+          const monthly = [];
+          Array.from(tbl.querySelectorAll("tbody tr")).forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.trim());
+            if (tds.length >= 3) {
+              monthly.push({ month: tds[0], present: parseFloat(tds[1]) || 0, absent: parseFloat(tds[2]) || 0 });
+            }
+          });
+          if (monthly.length > 0) portalData.attendance.monthly = monthly;
+        }
+
+        if (headers.includes("code") && headers.includes("description") && headers.some(h => h.includes("mark / max"))) {
+          const marks = [];
+          Array.from(tbl.querySelectorAll("tbody tr")).forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td"));
+            if (tds.length >= 3) {
+              const code = tds[0].textContent.trim();
+              const name = tds[1].textContent.trim();
+              const parts = tds[2].textContent.trim().split("/");
+              const obtained = parseFloat(parts[0]) || 0;
+              const max = parseFloat(parts[1]) || 0;
+              marks.push({ code, name, obtained, max });
+            }
+          });
+          if (marks.length > 0) {
+            portalData.marks = marks;
+            found.push("Internal Marks");
+          }
+        }
+
+        if (headers.includes("course code") && headers.includes("course name") && headers.includes("assigned faculty")) {
+          const courses = [];
+          Array.from(tbl.querySelectorAll("tbody tr")).forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.replace(/\s+/g, " ").trim());
+            if (tds.length >= 8) {
+              courses.push({
+                code: tds[0], name: tds[1], credit: parseFloat(tds[2]) || 0,
+                slot: tds[3], faculty: tds[4], building: tds[5], floor: tds[6], room: tds[7]
+              });
+            }
+          });
+          if (courses.length > 0) {
+            portalData.timetable.courses = courses;
+            found.push("Timetable");
+          }
+        }
+      });
+
+      const subjectTab = doc.querySelector("#subjectTab");
+      if (subjectTab) {
+        const batchHdr = subjectTab.querySelector(".card-header");
+        if (batchHdr) {
+          const bm = batchHdr.textContent.match(/Batch\s*\d+/i);
+          if (bm) portalData.timetable.batch = bm[0];
+        }
+        const gridTable = subjectTab.querySelector("table");
+        if (gridTable) {
+          const hourThs = Array.from(gridTable.querySelectorAll("thead tr:first-child th")).slice(1);
+          const hours = hourThs.map(th => th.textContent.replace(/\s+/g, "").trim());
+          const subjectGrid = {};
+          Array.from(gridTable.querySelectorAll("tbody tr")).forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.trim());
+            if (tds.length >= 2) {
+              const dm = tds[0].match(/Day\s*(\d+)/i);
+              if (dm) subjectGrid[parseInt(dm[1], 10)] = tds.slice(1);
+            }
+          });
+          if (Object.keys(subjectGrid).length > 0) {
+            portalData.timetable.hours = hours;
+            portalData.timetable.subjectGrid = subjectGrid;
+          }
+        }
+      }
+
+      const slotTab = doc.querySelector("#slotTab");
+      if (slotTab) {
+        const slotTable = slotTab.querySelector("table");
+        if (slotTable) {
+          const slotGrid = {};
+          Array.from(slotTable.querySelectorAll("tbody tr")).forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(td => td.textContent.replace(/\s+/g, " ").trim());
+            if (tds.length >= 2) {
+              const dm = tds[0].match(/Day\s*(\d+)/i);
+              if (dm) slotGrid[parseInt(dm[1], 10)] = tds.slice(1);
+            }
+          });
+          if (Object.keys(slotGrid).length > 0) portalData.timetable.slotGrid = slotGrid;
+        }
+      }
+
+      const acRows = Array.from(doc.querySelectorAll("tr.ac-tr"));
+      if (acRows.length > 0) {
+        const days = [];
+        acRows.forEach(tr => {
+          const tds = Array.from(tr.querySelectorAll("td"));
+          if (tds.length >= 6) {
+            const date = tds[0].getAttribute("data-date")?.trim() || tds[0].textContent.replace(/Today/i, "").trim();
+            const day = tds[1].textContent.trim();
+            const status = tds[2].textContent.trim();
+            const week = tds[3].textContent.trim();
+            const doMatch = tds[4].textContent.trim().match(/Day\s*(\d+)/i);
+            const dayOrder = doMatch ? parseInt(doMatch[1], 10) : null;
+            const remarks = tds[5].textContent.trim();
+            days.push({ date, day, status, week, dayOrder, remarks });
+          }
+        });
+        if (days.length > 0) {
+          const working = days.filter(d => d.status.toLowerCase().includes("working")).length;
+          const holidays = days.length - working;
+          portalData.calendar = { summary: { working, holidays, total: days.length }, days };
+          found.push("Academic Calendar");
+        }
+      }
+
+      const cards = Array.from(doc.querySelectorAll(".card"));
+      let profileObj = portalData.profile || { general: {}, personal: {}, parent: {}, address: {} };
+      let foundProfile = false;
+      cards.forEach(card => {
+        const hdr = card.querySelector(".card-header")?.textContent.trim().toLowerCase() || "";
+        const target =
+          hdr.includes("general details") ? "general" :
+          hdr.includes("personal details") ? "personal" :
+          hdr.includes("parent details") ? "parent" :
+          hdr.includes("address") ? "address" : null;
+        if (target) {
+          Array.from(card.querySelectorAll("tbody tr")).forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td"));
+            if (tds.length >= 2) {
+              const k = tds[0].textContent.trim();
+              const v = tds[1].textContent.trim();
+              if (k) {
+                profileObj[target][k] = v;
+                foundProfile = true;
+              }
+            }
+          });
+        }
+      });
+      if (foundProfile) {
+        portalData.profile = profileObj;
+        found.push("Profile");
+      }
+
+      if (rawHtml.includes("PROVISIONAL RESULTS")) {
+        if (rawHtml.includes("No online results found")) {
+          portalData.results = { status: "none", message: "No online results found yet on sp.srmist.edu.in.", rows: [] };
+        } else {
+          portalData.results = { status: "published", message: "Provisional results synced.", rows: [] };
+        }
+        found.push("Results");
+      }
+
+      if (found.length > 0) {
+        portalData.syncedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        savePortalData();
+      }
+      return found;
+    }
+
+    /* -----------------------------------------------------------
+       ACADEMIC CALCULATIONS
+       ----------------------------------------------------------- */
+    function getCourseCredit(code) {
+      const row = portalData.timetable.courses.find(c => c.code === code);
+      return row && row.credit ? Number(row.credit) : 3;
+    }
+
+    function inferCourseType(code) {
+      if (!code) return "Theory";
+      const last = code.trim().slice(-1).toUpperCase();
+      if (last === "L") return "Practical";
+      if (last === "J") return "Joint";
+      return "Theory";
+    }
+
+    function calcAttendanceMetrics(course) {
+      const att = course.attHours;
+      const abs = course.absHours;
+      const max = course.maxHours || (att + abs);
+      const rawPct = max > 0 ? (att / max) * 100 : 0;
+      const effPct = useOdmlPct ? Math.min(100, rawPct + (course.odmlPct || 0)) : rawPct;
+      let margin = 0, need = 0;
+      if (rawPct >= 75) margin = Math.floor((att - 0.75 * max) / 0.75);
+      else need = Math.ceil((0.75 * max - att) / 0.25);
+      return { att, abs, max, rawPct, effPct, margin, need, safe: effPct >= 75 };
+    }
+
+    function calcOverallAttendance() {
+      const list = portalData.attendance.courses;
+      if (!list.length) return null;
+      let sumMax = 0, sumAtt = 0, sumAbs = 0, below75 = 0;
+      list.forEach(c => {
+        const m = calcAttendanceMetrics(c);
+        sumMax += m.max; sumAtt += m.att; sumAbs += m.abs;
+        if (!m.safe) below75++;
+      });
+      const rawPct = sumMax > 0 ? (sumAtt / sumMax) * 100 : 0;
+      const odmlBonus = portalData.attendance.total ? (portalData.attendance.total.odmlPct || 0) : 0;
+      const effPct = useOdmlPct ? Math.min(100, rawPct + odmlBonus) : rawPct;
+      return { sumMax, sumAtt, sumAbs, rawPct, odmlBonus, effPct, below75, count: list.length };
+    }
+
+    function getSRMGrade(pct) {
+      if (pct >= 91) return { letter: "O", gp: 10, color: "text-emerald-400", bg: "bg-emerald-500/15 border-emerald-500/30" };
+      if (pct >= 81) return { letter: "A+", gp: 9, color: "text-sky-400", bg: "bg-sky-500/15 border-sky-500/30" };
+      if (pct >= 71) return { letter: "A", gp: 8, color: "text-indigo-400", bg: "bg-indigo-500/15 border-indigo-500/30" };
+      if (pct >= 61) return { letter: "B+", gp: 7, color: "text-violet-400", bg: "bg-violet-500/15 border-violet-500/30" };
+      if (pct >= 56) return { letter: "B", gp: 6, color: "text-amber-400", bg: "bg-amber-500/15 border-amber-500/30" };
+      if (pct >= 50) return { letter: "C", gp: 5, color: "text-orange-400", bg: "bg-orange-500/15 border-orange-500/30" };
+      return { letter: "F", gp: 0, color: "text-red-400", bg: "bg-red-500/15 border-red-500/30" };
+    }
+
+    function calcMarksAndSGPA() {
+      if (!portalData.marks.length) return null;
+      let totalObt = 0, totalMax = 0, weightedGP = 0, totalCredits = 0;
+      const enriched = portalData.marks.map(m => {
+        const credits = getCourseCredit(m.code);
+        const type = inferCourseType(m.code);
+        const currentPct = m.max > 0 ? (m.obtained / m.max) * 100 : 0;
+        const remainingMax = Math.max(0, 100 - m.max);
+        let projectedPct = currentPct;
+        if (sgpaMode === "projected" && remainingMax > 0) {
+          projectedPct = m.obtained + (expectedRemainingPct / 100) * remainingMax;
+        }
+        const grade = getSRMGrade(projectedPct);
+        const needForO = remainingMax > 0 ? Math.ceil(91 - m.obtained) : null;
+        const needForAPlus = remainingMax > 0 ? Math.ceil(81 - m.obtained) : null;
+        totalObt += m.obtained; totalMax += m.max;
+        weightedGP += credits * grade.gp; totalCredits += credits;
+        return { ...m, credits, type, currentPct, remainingMax, projectedPct, grade, needForO, needForAPlus };
+      });
+      const publishedPct = totalMax > 0 ? (totalObt / totalMax) * 100 : 0;
+      const sgpa = totalCredits > 0 ? weightedGP / totalCredits : 0;
+      return { totalObt, totalMax, publishedPct, sgpa, totalCredits, courses: enriched };
+    }
+
+    function getTodayDDMMYYYY() {
+      const now = new Date();
+      return `${String(now.getDate()).padStart(2, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${now.getFullYear()}`;
+    }
+
+    function getTodayCalendarEntry() {
+      return portalData.calendar.days.find(d => d.date === getTodayDDMMYYYY()) || null;
+    }
+
+    /* -----------------------------------------------------------
+       NAVIGATION & VIEWS
+       ----------------------------------------------------------- */
+    const CORE_NAV = [
+      { id: "dashboard", label: "Dashboard", icon: "home" },
+      { id: "attendance", label: "Attendance", icon: "percent" },
+      { id: "marks", label: "Marks & SGPA", icon: "marks" },
+      { id: "timetable", label: "Timetable", icon: "timetable" },
+      { id: "planner", label: "Planner", icon: "planner" }
+    ];
+
+    const TOOLS_NAV = [
+      { id: "exams", label: "Exam Schedule", icon: "exam" },
+      { id: "faculty", label: "Faculty Finder", icon: "faculty" },
+      { id: "cgpa", label: "CGPA & Targets", icon: "cgpa" },
+      { id: "results", label: "Results", icon: "results" },
+      { id: "profile", label: "Profile", icon: "profile" }
+    ];
+
+    function navigate(tabId) {
+      currentTab = tabId;
+      closeMoreSheet();
+      renderNavigation();
+      renderMainView();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderNavigation() {
+      const name = portalData.profile?.general?.["Student Name"] || "SRM Student";
+      const reg = portalData.profile?.general?.["Register No."] || (portalData.syncedAt ? "Synced" : "Tap red dot to sign in");
+      const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "ST";
+      document.getElementById("sidebar-avatar").textContent = initials;
+      document.getElementById("sidebar-user-name").textContent = name;
+      document.getElementById("sidebar-user-reg").textContent = reg;
+
+      const titleMap = {
+        dashboard: "Dashboard", attendance: "Attendance", marks: "Marks & SGPA",
+        timetable: "Timetable", planner: "Academic Planner", exams: "Exam Schedule",
+        faculty: "Faculty & Room Finder", cgpa: "CGPA Calculator", results: "Provisional Results",
+        profile: "Student Profile"
+      };
+      document.getElementById("topbar-view-title").textContent = titleMap[currentTab] || "Dashboard";
+      renderPortalStatusDot();
+
+      document.getElementById("sidebar-core-nav").innerHTML = CORE_NAV.map(t => `
+        <button onclick="navigate('${t.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+          currentTab === t.id ? "cw-grad text-white shadow-md shadow-indigo-500/20" : "text-slate-400 hover:text-white hover:bg-white/5"
+        }">${ICONS[t.icon]}<span>${t.label}</span></button>
+      `).join("");
+
+      document.getElementById("sidebar-tools-nav").innerHTML = TOOLS_NAV.map(t => `
+        <button onclick="navigate('${t.id}')" class="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition ${
+          currentTab === t.id ? "bg-sky-500/15 text-sky-300 border border-sky-400/30" : "text-slate-400 hover:text-white hover:bg-white/5"
+        }">${ICONS[t.icon]}<span class="truncate">${t.label}</span></button>
+      `).join("");
+
+      const mobileItems = [
+        { id: "dashboard", label: "Dashboard", icon: "home" },
+        { id: "attendance", label: "Attendance", icon: "percent" },
+        { id: "more", label: "More", icon: "more" },
+        { id: "planner", label: "Planner", icon: "planner" },
+        { id: "marks", label: "Marks", icon: "marks" }
+      ];
+      const isMoreActive = !["dashboard", "attendance", "planner", "marks"].includes(currentTab);
+      document.getElementById("mobile-bottom-nav").innerHTML = mobileItems.map(item => {
+        const active = item.id === "more" ? isMoreActive : currentTab === item.id;
+        const handler = item.id === "more" ? "openMoreSheet()" : `navigate('${item.id}')`;
+        return `
+          <button onclick="${handler}" class="flex flex-col items-center justify-center py-1">
+            <span class="${active ? "text-sky-400" : "text-slate-400"}">${ICONS[item.icon]}</span>
+            <span class="text-[10px] font-medium mt-0.5 ${active ? "text-white" : "text-slate-400"}">${item.label}</span>
+            <span class="w-5 h-[2.5px] rounded-full mt-1 ${active ? "bg-white" : "bg-transparent"}"></span>
+          </button>
+        `;
+      }).join("");
+
+      const moreList = [{ id: "timetable", label: "Timetable", icon: "timetable" }, ...TOOLS_NAV];
+      document.getElementById("more-sheet-grid").innerHTML = moreList.map(t => `
+        <button onclick="navigate('${t.id}')" class="flex items-center gap-3 p-3.5 rounded-2xl border text-left transition ${
+          currentTab === t.id ? "bg-sky-500/15 border-sky-400/50 text-white" : "bg-[#0c1426] border-blue-500/15 text-slate-200"
+        }"><span class="text-sky-400">${ICONS[t.icon]}</span><span class="text-xs font-medium">${t.label}</span></button>
+      `).join("");
+    }
+
+    function openMoreSheet() { document.getElementById("more-sheet-backdrop").classList.remove("hidden"); }
+    function closeMoreSheet() { document.getElementById("more-sheet-backdrop").classList.add("hidden"); }
+
+    function renderEmptyState(title, desc) {
+      return `
+        <div class="cw-card p-8 sm:p-10 text-center max-w-xl mx-auto my-6">
+          <div class="w-12 h-12 mx-auto mb-3 opacity-90">${getLogoSvg("empty")}</div>
+          <h3 class="text-lg font-bold text-white">${title}</h3>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1.5 mb-5">${desc}</p>
+          <div class="flex flex-wrap justify-center gap-2.5">
+            <button onclick="handleStatusDotClick()" class="px-5 py-2.5 rounded-xl cw-grad text-xs font-semibold text-white">Open SRM Portal &amp; Sync</button>
+            <button onclick="openAutoFillModal()" class="px-4 py-2.5 rounded-xl bg-[#0c1426] border border-blue-500/25 text-xs font-semibold text-sky-300">Set Auto-Fill Login</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMainView() {
+      const root = document.getElementById("main-content");
+      let html = "";
+      switch (currentTab) {
+        case "dashboard": html = renderDashboard(); break;
+        case "attendance": html = renderAttendance(); break;
+        case "marks": html = renderMarks(); break;
+        case "timetable": html = renderTimetable(); break;
+        case "planner": html = renderPlanner(); break;
+        case "exams": html = renderExams(); break;
+        case "faculty": html = renderFaculty(); break;
+        case "cgpa": html = renderCGPA(); break;
+        case "results": html = renderResults(); break;
+        case "profile": html = renderProfile(); break;
+        default: html = renderDashboard();
+      }
+      root.innerHTML = `<div class="animate-view">${html}</div>`;
+    }
+
+    function renderDashboard() {
+      if (!hasAnySyncedData()) {
+        return renderEmptyState(
+          "Connect SRM Student Portal",
+          "Tap the red status dot above (or the button below) to sign in with CAPTCHA once. The Open Web will automatically sync all 6 tabs and keep them refreshed every 10 minutes."
+        );
+      }
+
+      const att = calcOverallAttendance();
+      const mk = calcMarksAndSGPA();
+      const gen = portalData.profile?.general || {};
+      const todayEntry = getTodayCalendarEntry();
+
+      let todayClassesHtml = `<div class="p-4 rounded-xl bg-[#070b17] border border-blue-500/15 text-xs text-slate-400 text-center">No classes data for today yet.</div>`;
+      if (todayEntry) {
+        if (!todayEntry.dayOrder) {
+          todayClassesHtml = `<div class="p-4 rounded-xl bg-[#070b17] border border-indigo-500/25 text-xs text-indigo-200 text-center">Today (${todayEntry.date}) is a <strong>${todayEntry.status}</strong> (${todayEntry.remarks || todayEntry.day}). No classes scheduled!</div>`;
+        } else if (portalData.timetable.subjectGrid[todayEntry.dayOrder]) {
+          const slots = portalData.timetable.subjectGrid[todayEntry.dayOrder];
+          const hours = portalData.timetable.hours;
+          const items = [];
+          slots.forEach((code, idx) => {
+            if (code && code !== "-") {
+              const info = portalData.timetable.courses.find(c => c.code === code);
+              items.push({ time: hours[idx] || ("Hour " + (idx + 1)), code, info });
+            }
+          });
+          todayClassesHtml = items.length ? `
+            <div class="space-y-2">
+              ${items.map(it => `
+                <div class="p-3 rounded-xl bg-[#070b17] border border-blue-500/15 flex items-center justify-between gap-3">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-white truncate">${it.info ? it.info.name : it.code}</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">${it.time}${it.info?.room ? " - " + it.info.room : ""}</div>
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 text-[11px] font-semibold shrink-0">${it.code}</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : `<div class="p-4 rounded-xl bg-[#070b17] text-xs text-slate-400 text-center">No classes scheduled for Day ${todayEntry.dayOrder}.</div>`;
+        }
+      }
+
+      const nowMM = String(new Date().getMonth() + 1).padStart(2, "0");
+      const nowYYYY = String(new Date().getFullYear());
+      const monthDays = portalData.calendar.days.filter(d => d.date.endsWith("-" + nowMM + "-" + nowYYYY));
+      const monthHolidays = monthDays.filter(d => !d.status.toLowerCase().includes("working")).length;
+      const monthWorking = monthDays.length - monthHolidays;
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 space-y-5">
+            <div class="cw-card p-5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs text-slate-400">Student Profile</div>
+                  <h2 class="text-xl font-bold text-white mt-0.5 break-words">${gen["Student Name"] || "SRM Student"}</h2>
+                  <div class="text-xs text-sky-300 font-medium mt-1">${gen["Register No."] || "-"} ${gen["Section"] ? "- Sec " + gen["Section"] : ""} ${gen["Semester"] ? "- " + gen["Semester"] : ""}</div>
+                  ${gen["Program"] ? `<div class="text-xs text-slate-400 mt-1.5 leading-relaxed">${gen["Program"]}</div>` : ""}
+                </div>
+                <button onclick="navigate('profile')" class="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl bg-[#070b17] hover:bg-[#111c36] border border-blue-500/25 text-xs font-semibold text-slate-200 hover:text-white transition">
+                  Full Profile
+                </button>
+              </div>
+            </div>
+
+            <div class="cw-card p-5">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <h3 class="text-base font-bold text-white">Overview</h3>
+                ${att ? `
+                  <button onclick="useOdmlPct=!useOdmlPct; renderMainView();" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-400/25 shrink-0">
+                    ${useOdmlPct ? "Showing: Total (incl. OD/ML)" : "Showing: Raw %"}
+                  </button>
+                ` : ""}
+              </div>
+              ${att ? `
+                <div class="flex flex-col sm:flex-row items-center gap-6">
+                  <div class="relative w-28 h-28 flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 120 120" class="w-full h-full wavy-ring-spin">
+                      <defs>
+                        <linearGradient id="dashRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#2298f6"/>
+                          <stop offset="50%" stop-color="#5b6cf9"/>
+                          <stop offset="100%" stop-color="#7c4dff"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M60,8 C68,8 72,14 80,16 C88,18 94,15 100,21 C106,27 103,33 105,41 C107,49 113,53 113,61 C113,69 107,73 105,81 C103,89 106,95 100,101 C94,107 88,104 80,106 C72,108 68,114 60,114 C52,114 48,108 40,106 C32,104 26,107 20,101 C14,95 17,89 15,81 C13,73 7,69 7,61 C7,53 13,49 15,41 C17,33 14,27 20,21 C26,15 32,18 40,16 C48,14 52,8 60,8 Z"
+                        fill="none" stroke="url(#dashRingGrad)" stroke-width="3.2" stroke-linecap="round"/>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                      <span class="text-2xl font-extrabold text-white">${att.effPct.toFixed(1)}%</span>
+                    </div>
+                  </div>
+                  <div class="flex-1 text-center sm:text-left">
+                    <span class="inline-block px-3 py-1 rounded-lg bg-sky-500/15 border border-sky-400/25 text-sky-300 text-xs font-semibold mb-2">Overall Attendance</span>
+                    <div class="text-sm text-slate-200">${att.count} subjects tracked - <strong class="${att.below75 > 0 ? "text-red-400" : "text-emerald-400"}">${att.below75} below 75%</strong></div>
+                    ${portalData.attendance.period ? `<div class="text-xs text-slate-400 mt-1">${portalData.attendance.period}</div>` : ""}
+                    <button onclick="navigate('attendance')" class="mt-2.5 text-xs font-semibold text-sky-400 hover:text-sky-300">View attendance details -&gt;</button>
+                  </div>
+                </div>
+              ` : `<div class="text-xs text-slate-400 py-4 text-center">No attendance synced yet.</div>`}
+            </div>
+
+            <div class="cw-card p-5 grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-blue-500/15 gap-4 sm:gap-0">
+              <button onclick="navigate('attendance')" class="sm:pr-5 text-left">
+                <div class="text-xs text-slate-400 mb-1">Attendance ${att?.odmlBonus ? "(+" + att.odmlBonus.toFixed(1) + "% OD/ML)" : ""}</div>
+                <div class="text-2xl sm:text-3xl font-extrabold text-white">${att ? att.rawPct.toFixed(2) + "%" : "-"}</div>
+              </button>
+              <button onclick="navigate('marks')" class="pt-4 sm:pt-0 sm:pl-5 text-left">
+                <div class="text-xs text-slate-400 mb-1">Published Marks - <span class="text-sky-400 font-semibold">SGPA ${mk ? mk.sgpa.toFixed(2) : "-"}</span></div>
+                <div class="text-xl sm:text-2xl font-extrabold text-white">${mk ? `${mk.totalObt.toFixed(2)} <span class="text-sm text-slate-400 font-normal">/ ${mk.totalMax.toFixed(0)}</span>` : "-"}</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 space-y-5">
+            <div class="cw-card p-5">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 class="text-base font-bold text-white">Today's Classes</h3>
+                  <div class="text-xs text-slate-400 mt-0.5">${getTodayDDMMYYYY()} ${todayEntry?.dayOrder ? "- Day Order " + todayEntry.dayOrder : ""}</div>
+                </div>
+                <button onclick="navigate('timetable')" class="text-xs font-semibold text-sky-400 hover:text-sky-300 shrink-0">Full Timetable -&gt;</button>
+              </div>
+              ${todayClassesHtml}
+            </div>
+
+            <div class="cw-card p-5 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-bold text-sky-400">
+                  ${monthDays.length > 0 ? (monthHolidays + " holidays - " + monthWorking + " working days") : "Academic Calendar"}
+                </div>
+                <div class="text-xs text-slate-400 mt-0.5">
+                  ${monthDays.length > 0 ? "In current month from synced calendar" : "Sync calendar to plan holidays"}
+                </div>
+              </div>
+              <button onclick="holidaySimMode=true; navigate('planner');" class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-xs font-semibold text-sky-300 shrink-0 whitespace-nowrap">
+                Plan Holiday
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAttendance() {
+      const att = calcOverallAttendance();
+      if (!att) return renderEmptyState("No Attendance Synced Yet", "Tap the portal status dot to sign in and pull your live attendance.");
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 class="text-2xl font-bold text-white">Attendance</h1>
+            <p class="text-xs text-slate-400 mt-0.5">${portalData.attendance.period || "Synced from sp.srmist.edu.in"}</p>
+          </div>
+          <button onclick="useOdmlPct=!useOdmlPct; renderMainView();" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${
+            useOdmlPct ? "cw-grad border-transparent text-white" : "bg-[#0c1426] border-blue-500/20 text-sky-300"
+          }">${useOdmlPct ? "Mode: Total % (incl. OD/ML)" : "Mode: Raw Attendance %"}</button>
+        </div>
+
+        <div class="cw-card p-5 grid grid-cols-3 text-center mb-6">
+          <div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-white">${att.effPct.toFixed(2)}%</div>
+            <div class="text-xs text-slate-400 mt-1">${useOdmlPct ? "Total (OD/ML)" : "Overall Raw"}</div>
+          </div>
+          <div class="border-x border-blue-500/15">
+            <div class="text-2xl sm:text-3xl font-extrabold text-white">${att.count}</div>
+            <div class="text-xs text-slate-400 mt-1">Subjects</div>
+          </div>
+          <div>
+            <div class="text-2xl sm:text-3xl font-extrabold ${att.below75 > 0 ? "text-red-400" : "text-emerald-400"}">${att.below75}</div>
+            <div class="text-xs text-slate-400 mt-1">Below 75%</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          ${portalData.attendance.courses.map(c => {
+            const m = calcAttendanceMetrics(c);
+            const credits = getCourseCredit(c.code);
+            return `
+              <div class="cw-card cw-card-hover p-5 flex flex-col justify-between gap-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0 flex-1">
+                    <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${c.name}</h3>
+                    <div class="text-xs text-slate-400 font-medium mt-1">${c.code} - ${credits} credits ${c.odmlPct > 0 ? `- <span class="text-sky-400 font-semibold">OD/ML +${c.odmlPct}%</span>` : ""}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-2xl font-extrabold leading-none ${m.rawPct >= 75 ? "text-[#00e676]" : "text-[#ff5252]"}">${m.rawPct >= 75 ? m.margin : m.need}</div>
+                    <div class="text-[11px] font-semibold mt-1 ${m.rawPct >= 75 ? "text-[#00e676]" : "text-[#ff5252]"}">${m.rawPct >= 75 ? "Margin" : "Need"}</div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <div class="flex items-center gap-1.5 text-xs font-semibold">
+                      <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">P ${m.att}</span>
+                      <span class="px-2.5 py-0.5 rounded-lg bg-red-500/15 text-red-400 border border-red-500/25">A ${m.abs}</span>
+                      <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/25">T ${m.max}</span>
+                    </div>
+                    <span class="text-sm font-bold ${m.safe ? "text-white" : "text-red-400"}">${m.effPct.toFixed(2)}%</span>
+                  </div>
+                  <div class="relative w-full h-2.5 bg-slate-800/90 rounded-full overflow-visible">
+                    <div class="h-full rounded-full transition-all duration-300 ${m.safe ? "cw-grad-bar" : "bg-[#ff5252]"}" style="width:${Math.min(100, m.effPct)}%"></div>
+                    <div class="absolute top-[-3px] bottom-[-3px] w-[2px] bg-white rounded-full" style="left:75%"></div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        ${portalData.attendance.monthly.length > 0 ? `
+          <div class="cw-card p-5">
+            <h3 class="text-sm font-bold text-white mb-3">Cumulative Monthly Attendance (Hours)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="text-slate-400 border-b border-blue-500/15">
+                  <tr><th class="py-2">Month / Year</th><th class="py-2">Present</th><th class="py-2">Absent</th><th class="py-2">Rate</th></tr>
+                </thead>
+                <tbody class="divide-y divide-blue-500/10">
+                  ${portalData.attendance.monthly.map(row => {
+                    const tot = row.present + row.absent;
+                    const p = tot > 0 ? ((row.present / tot) * 100).toFixed(1) : "0.0";
+                    return `<tr><td class="py-2.5 text-white font-medium">${row.month}</td><td class="py-2.5 text-emerald-400 font-semibold">${row.present}</td><td class="py-2.5 text-red-400 font-semibold">${row.absent}</td><td class="py-2.5 text-sky-300 font-semibold">${p}%</td></tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ""}
+      `;
+    }
+
+    function renderMarks() {
+      const mk = calcMarksAndSGPA();
+      if (!mk) return renderEmptyState("No Internal Marks Synced Yet", "Tap the portal status dot to sign in and sync your internal marks.");
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 class="text-2xl font-bold text-white">Marks &amp; SGPA Estimate</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Weighted by exact course credits from your Timetable</p>
+          </div>
+          <button onclick="openSGPAInfoModal()" class="px-3.5 py-2 rounded-xl bg-[#0c1426] border border-blue-500/20 text-xs text-sky-400 font-semibold">SRMIST CBCS Scale</button>
+        </div>
+
+        <div class="cw-card p-6 grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-blue-500/15 gap-5 sm:gap-0 mb-5">
+          <div class="sm:pr-6">
+            <div class="text-xs text-slate-400 mb-1">Published Marks</div>
+            <div class="text-3xl sm:text-4xl font-extrabold text-white">${mk.publishedPct.toFixed(1)}%</div>
+            <div class="text-xs text-slate-400 mt-1">${mk.totalObt.toFixed(2)} / ${mk.totalMax.toFixed(2)}</div>
+          </div>
+          <div class="pt-4 sm:pt-0 sm:pl-6">
+            <div class="text-xs text-slate-400 mb-1">SGPA Estimate (${sgpaMode === "projected" ? "Projected" : "Current Pace"})</div>
+            <div class="text-3xl sm:text-4xl font-extrabold text-[#2298f6]">${mk.sgpa.toFixed(2)}</div>
+            <div class="text-xs text-slate-400 mt-1">${mk.totalCredits} total credits</div>
+          </div>
+        </div>
+
+        <div class="cw-card p-4 mb-6 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-1.5 bg-[#070b17] p-1 rounded-xl border border-blue-500/15">
+              <button onclick="sgpaMode='projected'; renderMainView();" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${sgpaMode === "projected" ? "cw-grad text-white" : "text-slate-400"}">Projected SGPA</button>
+              <button onclick="sgpaMode='current'; renderMainView();" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${sgpaMode === "current" ? "cw-grad text-white" : "text-slate-400"}">Current Pace SGPA</button>
+            </div>
+            ${sgpaMode === "projected" ? `
+              <div class="flex items-center gap-3 text-xs">
+                <span class="text-slate-400">Expected % on Remaining Marks:</span>
+                <input type="range" min="50" max="100" value="${expectedRemainingPct}" oninput="expectedRemainingPct=Number(this.value); renderMainView();" class="w-32" />
+                <span class="font-bold text-sky-400 w-10">${expectedRemainingPct}%</span>
+              </div>
+            ` : ""}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          ${mk.courses.map(c => {
+            const expanded = !!expandedMarkCards[c.code];
+            return `
+              <div class="cw-card p-5 space-y-3.5">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0 flex-1">
+                    <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${c.name}</h3>
+                    <div class="text-xs text-slate-400 font-medium mt-1">${c.code} - ${c.type} - ${c.credits} cr</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-base font-extrabold text-white">${c.obtained.toFixed(2)} <span class="text-xs text-slate-400 font-normal">/ ${c.max}</span></div>
+                    <span class="inline-block mt-1 px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${c.grade.bg} ${c.grade.color}">${c.grade.letter} (${c.grade.gp})</span>
+                  </div>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800/90 rounded-full overflow-hidden">
+                  <div class="h-full bg-[#2298f6] rounded-full" style="width:${Math.min(100, c.currentPct)}%"></div>
+                </div>
+                <div class="flex items-center justify-between text-xs pt-1">
+                  <span class="text-slate-400">Current: ${c.currentPct.toFixed(1)}% - Projected: ${c.projectedPct.toFixed(1)}%</span>
+                  <button onclick="expandedMarkCards['${c.code}']=!expandedMarkCards['${c.code}']; renderMainView();" class="text-sky-400 hover:text-sky-300 font-semibold">
+                    ${expanded ? "Hide Targets" : "Targets"}
+                  </button>
+                </div>
+                ${expanded ? `
+                  <div class="p-3.5 rounded-xl bg-[#070b17] border border-blue-500/20 space-y-2 text-xs">
+                    ${c.remainingMax > 0 ? `
+                      <div class="text-slate-300">Remaining weight: <strong class="text-white">${c.remainingMax.toFixed(1)} marks</strong> (out of 100)</div>
+                      <div class="flex flex-wrap gap-2 text-[11px] font-medium">
+                        <span class="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300">For O (91+): Need ${c.needForO <= c.remainingMax ? Math.max(0, c.needForO) + "/" + c.remainingMax : "Not reachable"}</span>
+                        <span class="px-2.5 py-1 rounded bg-sky-500/15 text-sky-300">For A+ (81+): Need ${c.needForAPlus <= c.remainingMax ? Math.max(0, c.needForAPlus) + "/" + c.remainingMax : "Not reachable"}</span>
+                      </div>
+                    ` : `<div class="text-emerald-300 font-medium">All 100 marks published for this course.</div>`}
+                  </div>
+                ` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderTimetable() {
+      const tt = portalData.timetable;
+      if (!Object.keys(tt.subjectGrid).length && !tt.courses.length) {
+        return renderEmptyState("No Timetable Synced Yet", "Tap the portal status dot to sign in and load your Timetable.");
+      }
+
+      const dayClasses = (tt.subjectGrid[selectedDayOrder] || []).map((code, idx) => ({
+        hour: idx + 1,
+        time: tt.hours[idx] || ("Hour " + (idx + 1)),
+        code,
+        info: tt.courses.find(c => c.code === code)
+      })).filter(x => x.code && x.code !== "-");
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 class="text-2xl font-bold text-white">Timetable ${tt.batch ? "- " + tt.batch : ""}</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Synced directly from SRM Student Portal</p>
+          </div>
+          <div class="flex gap-1 bg-[#0c1426] p-1 rounded-xl border border-blue-500/20 text-xs">
+            <button onclick="timetableView='day'; renderMainView();" class="px-3 py-1.5 rounded-lg font-semibold ${timetableView === "day" ? "cw-grad text-white" : "text-slate-400"}">Day-wise</button>
+            <button onclick="timetableView='weekly'; renderMainView();" class="px-3 py-1.5 rounded-lg font-semibold ${timetableView === "weekly" ? "cw-grad text-white" : "text-slate-400"}">Weekly</button>
+            <button onclick="timetableView='slot'; renderMainView();" class="px-3 py-1.5 rounded-lg font-semibold ${timetableView === "slot" ? "cw-grad text-white" : "text-slate-400"}">Slots</button>
+          </div>
+        </div>
+
+        ${timetableView === "day" ? `
+          <div class="flex gap-2 mb-5 overflow-x-auto pb-1">
+            ${[1,2,3,4,5].map(d => `
+              <button onclick="selectedDayOrder=${d}; renderMainView();" class="px-4 py-2 rounded-xl text-xs font-bold transition shrink-0 ${
+                selectedDayOrder === d ? "cw-grad text-white" : "bg-[#0c1426] border border-blue-500/20 text-slate-300"
+              }">Day ${d}</button>
+            `).join("")}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            ${dayClasses.length ? dayClasses.map(cl => `
+              <div class="cw-card p-4 flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold text-sky-400 mb-1">Hour ${cl.hour} - ${cl.time}</div>
+                  <div class="text-sm font-bold text-white leading-snug">${cl.info ? cl.info.name : cl.code}</div>
+                  ${cl.info ? `
+                    <div class="text-xs text-slate-400 mt-1">${cl.info.faculty}</div>
+                    <div class="text-xs font-medium text-violet-300 mt-1">${[cl.info.building, cl.info.floor, cl.info.room].filter(Boolean).join(" - ") || "Online / TBA"}</div>
+                  ` : ""}
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 text-xs font-semibold shrink-0">${cl.code}</span>
+              </div>
+            `).join("") : `<div class="cw-card p-6 text-center text-xs text-slate-400 col-span-2">No classes scheduled for Day ${selectedDayOrder}.</div>`}
+          </div>
+        ` : ""}
+
+        ${timetableView === "weekly" ? `
+          <div class="cw-card p-4 overflow-x-auto">
+            <table class="w-full text-[11px] text-center border-collapse">
+              <thead>
+                <tr class="border-b border-blue-500/20 text-sky-300">
+                  <th class="p-2 text-left">Day</th>
+                  ${tt.hours.map((h, i) => `<th class="p-2">H${i+1}<br><span class="text-[10px] text-slate-400 font-normal">${h}</span></th>`).join("")}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-blue-500/10">
+                ${[1,2,3,4,5].map(d => `
+                  <tr>
+                    <td class="p-2 text-left font-bold text-white whitespace-nowrap">DO ${d}</td>
+                    ${(tt.subjectGrid[d] || []).map(cell => `
+                      <td class="p-1.5">
+                        ${cell && cell !== "-" ? `<span class="inline-block px-2 py-1 rounded bg-sky-500/15 text-sky-200 border border-sky-500/25 font-medium">${cell}</span>` : `<span class="text-slate-600">-</span>`}
+                      </td>
+                    `).join("")}
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        ` : ""}
+
+        ${timetableView === "slot" ? `
+          <div class="cw-card p-4 overflow-x-auto">
+            <table class="w-full text-xs text-center border-collapse">
+              <thead>
+                <tr class="border-b border-blue-500/20 text-violet-300">
+                  <th class="p-2 text-left">Day</th>
+                  ${tt.hours.map((h, i) => `<th class="p-2">H${i+1}</th>`).join("")}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-blue-500/10">
+                ${[1,2,3,4,5].map(d => `
+                  <tr>
+                    <td class="p-2 text-left font-bold text-white whitespace-nowrap">DO ${d}</td>
+                    ${(tt.slotGrid[d] || []).map(cell => `<td class="p-1.5 text-slate-300 font-medium">${cell || "-"}</td>`).join("")}
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        ` : ""}
+      `;
+    }
+
+    function renderPlanner() {
+      const days = portalData.calendar.days;
+      if (!days.length) return renderEmptyState("No Academic Calendar Synced Yet", "Tap the portal status dot to sign in and sync your Academic Calendar.");
+
+      const months = ["ALL", ...new Set(days.map(d => d.date.slice(3)))];
+      const filtered = plannerMonthFilter === "ALL" ? days : days.filter(d => d.date.endsWith(plannerMonthFilter));
+      const todayStr = getTodayDDMMYYYY();
+
+      const impact = [];
+      if (selectedHolidayDates.length > 0 && portalData.attendance.courses.length > 0) {
+        portalData.attendance.courses.forEach(c => {
+          let missed = 0;
+          selectedHolidayDates.forEach(dateStr => {
+            const entry = days.find(d => d.date === dateStr);
+            if (entry && entry.dayOrder && portalData.timetable.subjectGrid[entry.dayOrder]) {
+              missed += portalData.timetable.subjectGrid[entry.dayOrder].filter(code => code === c.code).length;
+            }
+          });
+          if (missed > 0) {
+            const newTotal = c.maxHours + missed;
+            const newPct = (c.attHours / newTotal) * 100;
+            impact.push({ code: c.code, name: c.name, missed, newPct, drops: newPct < 75 });
+          }
+        });
+      }
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 class="text-2xl font-bold text-white">Academic Planner</h1>
+            <p class="text-xs text-slate-400 mt-0.5">${portalData.calendar.summary.working} Working - ${portalData.calendar.summary.holidays} Holidays - Tap a day for reminders</p>
+          </div>
+          <button onclick="holidaySimMode=!holidaySimMode; if(!holidaySimMode) selectedHolidayDates=[]; renderMainView();"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
+              holidaySimMode ? "cw-grad border-transparent text-white" : "bg-[#0c1426] border-blue-500/25 text-sky-300"
+            }">${holidaySimMode ? "Exit Holiday Mode" : "Plan Holiday Mode"}</button>
+        </div>
+
+        <div class="flex gap-2 overflow-x-auto pb-2 mb-5">
+          ${months.map(m => `
+            <button onclick="plannerMonthFilter='${m}'; renderMainView();" class="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 ${
+              plannerMonthFilter === m ? "bg-sky-500 text-white" : "bg-[#0c1426] border border-blue-500/20 text-slate-400"
+            }">${m}</button>
+          `).join("")}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-8 space-y-2 max-h-[70vh] overflow-y-auto pr-1">
+            ${filtered.map(d => {
+              const isToday = d.date === todayStr;
+              const isHol = !d.status.toLowerCase().includes("working");
+              const isPicked = selectedHolidayDates.includes(d.date);
+              const rems = portalData.reminders[d.date] || [];
+              return `
+                <div class="flex items-stretch gap-3">
+                  <div class="w-16 shrink-0 rounded-2xl flex flex-col items-center justify-center py-2 ${
+                    isToday ? "cw-grad text-white" : "bg-[#0c1426] border border-blue-500/15 text-slate-300"
+                  }">
+                    <span class="text-[10px] font-bold uppercase">${d.day.slice(0, 3)}</span>
+                    <span class="text-base font-extrabold">${d.date.slice(0, 2)}</span>
+                  </div>
+                  <div onclick="${holidaySimMode && !isHol ? `toggleHolidayDate('${d.date}')` : `openReminderModal('${d.date}')`}"
+                    class="flex-1 cw-card cw-card-hover p-3.5 cursor-pointer flex items-center justify-between gap-3 ${isPicked ? "border-amber-400/70 bg-amber-500/10" : ""}">
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs sm:text-sm font-semibold text-white">${d.remarks && d.remarks !== "-" ? d.remarks : (isHol ? d.status : "Regular Classes")}</div>
+                      <div class="flex flex-wrap gap-1.5 mt-1">
+                        ${isToday ? `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">Today</span>` : ""}
+                        ${isHol ? `<span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">Holiday</span>` : ""}
+                        ${isPicked ? `<span class="px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 text-[10px] font-bold">Selected Leave</span>` : ""}
+                        ${rems.map(r => `<span class="px-2 py-0.5 rounded bg-violet-500/25 text-violet-200 text-[10px] font-semibold">${r.type}: ${r.text}</span>`).join("")}
+                      </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-[#070b17] border border-blue-500/20 text-xs font-semibold text-slate-300 shrink-0">
+                      ${d.dayOrder ? "DO " + d.dayOrder : "DO -"}
+                    </span>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="lg:col-span-4">
+            <div class="cw-card p-5 sticky top-20">
+              <h3 class="text-sm font-bold text-white mb-1">Holiday Impact Simulator</h3>
+              <p class="text-xs text-slate-400 mb-4">Enable <strong>Plan Holiday Mode</strong> and tap working days to see exact attendance drops.</p>
+              ${impact.length ? `
+                <div class="space-y-2">
+                  ${impact.map(im => `
+                    <div class="p-3 rounded-xl bg-[#070b17] border ${im.drops ? "border-red-500/40" : "border-blue-500/15"} flex items-center justify-between gap-2">
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-white truncate">${im.code}</div>
+                        <div class="text-[11px] text-slate-400">+${im.missed} hrs missed</div>
+                      </div>
+                      <span class="text-sm font-bold ${im.drops ? "text-red-400" : "text-emerald-400"}">${im.newPct.toFixed(1)}%</span>
+                    </div>
+                  `).join("")}
+                </div>
+              ` : `<div class="p-4 rounded-xl bg-[#070b17] text-xs text-slate-400 text-center">No working days selected.</div>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleHolidayDate(dateStr) {
+      if (selectedHolidayDates.includes(dateStr)) selectedHolidayDates = selectedHolidayDates.filter(x => x !== dateStr);
+      else selectedHolidayDates.push(dateStr);
+      renderMainView();
+    }
+
+    function renderFaculty() {
+      const list = portalData.timetable.courses;
+      if (!list.length) return renderEmptyState("No Faculty Data Synced", "Sync your Timetable to search assigned faculty and rooms.");
+      return `
+        <h1 class="text-2xl font-bold text-white mb-1">Faculty &amp; Room Finder</h1>
+        <p class="text-xs text-slate-400 mb-4">Extracted directly from your synced Timetable</p>
+        <input type="text" placeholder="Search faculty, course code, building, or room..." oninput="filterFaculty(this.value)"
+          class="w-full max-w-lg bg-[#0c1426] border border-blue-500/20 focus:border-sky-400 rounded-xl px-4 py-3 text-xs text-white outline-none mb-5" />
+        <div id="faculty-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${renderFacultyCards(list)}</div>
+      `;
+    }
+
+    function renderFacultyCards(list) {
+      return list.map(c => `
+        <div class="cw-card p-4 space-y-2">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-sky-400 font-bold">${c.code}</span>
+            <span class="px-2 py-0.5 rounded bg-violet-500/15 text-violet-300 font-medium">Slot ${c.slot}</span>
+          </div>
+          <div class="text-sm font-bold text-white">${c.faculty}</div>
+          <div class="text-xs text-slate-400">${c.name}</div>
+          <div class="pt-2 border-t border-blue-500/15 text-xs font-medium text-slate-300">
+            ${[c.building, c.floor, c.room].filter(Boolean).join(" - ") || "Online / TBA"}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function filterFaculty(q) {
+      const t = q.toLowerCase();
+      const filtered = portalData.timetable.courses.filter(c =>
+        c.faculty.toLowerCase().includes(t) || c.code.toLowerCase().includes(t) ||
+        c.name.toLowerCase().includes(t) || (c.building || "").toLowerCase().includes(t) || (c.room || "").toLowerCase().includes(t)
+      );
+      document.getElementById("faculty-grid").innerHTML = renderFacultyCards(filtered);
+    }
+
+    function renderCGPA() {
+      const mk = calcMarksAndSGPA();
+      if (portalData.cgpaSemesters.length === 0 && mk) {
+        portalData.cgpaSemesters.push({ id: "sem1", name: "Current Sem (Estimated)", credits: mk.totalCredits, sgpa: Number(mk.sgpa.toFixed(2)) });
+      }
+      const totalCr = portalData.cgpaSemesters.reduce((a, b) => a + Number(b.credits || 0), 0);
+      const weighted = portalData.cgpaSemesters.reduce((a, b) => a + Number(b.credits || 0) * Number(b.sgpa || 0), 0);
+      const cgpa = totalCr > 0 ? weighted / totalCr : 0;
+
+      return `
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h1 class="text-2xl font-bold text-white">CGPA Calculator</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Auto-loads your synced semester SGPA estimate</p>
+          </div>
+          <button onclick="addCgpaSem()" class="px-3.5 py-2 rounded-xl cw-grad text-xs font-semibold text-white">+ Add Semester</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 cw-card p-6 text-center flex flex-col justify-center">
+            <div class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Cumulative CGPA</div>
+            <div class="text-5xl font-extrabold text-[#2298f6] my-2">${cgpa.toFixed(2)}</div>
+            <div class="text-xs text-slate-400">${totalCr} total credits</div>
+          </div>
+          <div class="lg:col-span-7 space-y-3">
+            ${portalData.cgpaSemesters.length ? portalData.cgpaSemesters.map((s, idx) => `
+              <div class="cw-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span class="font-bold text-white">${s.name}</span>
+                <div class="flex items-center gap-3">
+                  <label class="text-slate-400">Cr: <input type="number" value="${s.credits}" onchange="portalData.cgpaSemesters[${idx}].credits=Number(this.value); savePortalData(); renderMainView();" class="w-16 ml-1 bg-[#070b17] border border-blue-500/20 rounded-lg px-2 py-1 text-white font-semibold" /></label>
+                  <label class="text-slate-400">SGPA: <input type="number" step="0.01" value="${s.sgpa}" onchange="portalData.cgpaSemesters[${idx}].sgpa=Number(this.value); savePortalData(); renderMainView();" class="w-20 ml-1 bg-[#070b17] border border-blue-500/20 rounded-lg px-2 py-1 text-sky-400 font-semibold" /></label>
+                  <button onclick="portalData.cgpaSemesters.splice(${idx},1); savePortalData(); renderMainView();" class="text-red-400 font-bold">X</button>
+                </div>
+              </div>
+            `).join("") : `<div class="cw-card p-6 text-center text-xs text-slate-400">Click "+ Add Semester" or sync Marks first.</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function addCgpaSem() {
+      portalData.cgpaSemesters.push({ id: "s" + Date.now(), name: "Semester " + (portalData.cgpaSemesters.length + 1), credits: 22, sgpa: 9.0 });
+      savePortalData();
+      renderMainView();
+    }
+
+    function renderExams() {
+      return `
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h1 class="text-2xl font-bold text-white">Exam Schedule</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Manage your exam dates &amp; countdowns</p>
+          </div>
+          <button onclick="openAddExamModal()" class="px-3.5 py-2 rounded-xl cw-grad text-xs font-semibold text-white">+ Add Exam</button>
+        </div>
+        ${portalData.exams.length ? `
+          <div class="space-y-3">
+            ${portalData.exams.sort((a,b) => a.date.localeCompare(b.date)).map((ex, idx) => {
+              const diff = Math.ceil((new Date(ex.date) - new Date()) / (1000*60*60*24));
+              return `
+                <div class="cw-card p-4 flex items-center justify-between gap-4">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-sky-400">${ex.code} - ${ex.date} - ${ex.slot}</div>
+                    <div class="text-sm font-bold text-white mt-0.5">${ex.name}</div>
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0">
+                    <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 text-xs font-bold">${diff >= 0 ? diff + "d left" : "Done"}</span>
+                    <button onclick="portalData.exams.splice(${idx},1); savePortalData(); renderMainView();" class="text-xs text-red-400 font-bold">X</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        ` : `<div class="cw-card p-8 text-center text-xs text-slate-400">No exams added yet. Tap "+ Add Exam" above.</div>`}
+      `;
+    }
+
+    function renderResults() {
+      if (!portalData.results.status) return renderEmptyState("No Results Synced", "Sync your portal to check Provisional Results.");
+      return `
+        <h1 class="text-2xl font-bold text-white mb-4">Provisional Results</h1>
+        <div class="cw-card p-6">
+          <div class="text-sm font-semibold ${portalData.results.status === "none" ? "text-amber-300" : "text-emerald-300"}">${portalData.results.message}</div>
+        </div>
+      `;
+    }
+
+    function renderProfile() {
+      if (!portalData.profile) return renderEmptyState("No Profile Synced", "Sync your portal to view your student profile.");
+      const sections = [
+        { key: "general", title: "General Details", priv: false },
+        { key: "personal", title: "Personal Details", priv: true },
+        { key: "parent", title: "Parent Details", priv: true },
+        { key: "address", title: "Communication Address", priv: true }
+      ];
+      return `
+        <div class="flex items-center justify-between mb-5">
+          <h1 class="text-2xl font-bold text-white">Student Profile</h1>
+          <button onclick="blurPrivateInfo=!blurPrivateInfo; renderMainView();" class="px-3.5 py-2 rounded-xl bg-[#0c1426] border border-blue-500/25 text-xs font-semibold text-sky-300">
+            ${blurPrivateInfo ? "Unblur Private Info" : "Blur Private Info"}
+          </button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          ${sections.map(sec => {
+            const obj = portalData.profile[sec.key] || {};
+            const entries = Object.entries(obj);
+            if (!entries.length) return "";
+            return `
+              <div class="cw-card p-5">
+                <h3 class="text-sm font-bold text-sky-400 mb-3">${sec.title}</h3>
+                <div class="divide-y divide-blue-500/10 text-xs">
+                  ${entries.map(([k, v]) => `
+                    <div class="py-2 flex justify-between gap-4">
+                      <span class="text-slate-400 shrink-0">${k}</span>
+                      <span class="text-white font-medium text-right ${sec.priv && blurPrivateInfo ? "blur-private" : ""}">${v}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    /* -----------------------------------------------------------
+       MODALS & TOASTS
+       ----------------------------------------------------------- */
+    function openSGPAInfoModal() {
+      document.getElementById("modal-box").innerHTML = `
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-bold text-white">SRMIST 10-Point CBCS Grading Scale</h3>
+          <button onclick="closeModal()" class="text-slate-400 hover:text-white">X</button>
+        </div>
+        <div class="space-y-3 text-xs text-slate-300">
+          <div class="p-3 rounded-xl bg-[#070b17] text-sky-300 font-semibold text-center">SGPA = Sum(Credits x Grade Point) / Sum(Credits)</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-semibold">
+            <div class="p-2 rounded-lg bg-emerald-500/15 text-emerald-300">O (91%+) = 10</div>
+            <div class="p-2 rounded-lg bg-sky-500/15 text-sky-300">A+ (81%+) = 9</div>
+            <div class="p-2 rounded-lg bg-indigo-500/15 text-indigo-300">A (71%+) = 8</div>
+            <div class="p-2 rounded-lg bg-violet-500/15 text-violet-300">B+ (61%+) = 7</div>
+            <div class="p-2 rounded-lg bg-amber-500/15 text-amber-300">B (56%+) = 6</div>
+            <div class="p-2 rounded-lg bg-orange-500/15 text-orange-300">C (50%+) = 5</div>
+            <div class="p-2 rounded-lg bg-red-500/15 text-red-300">F (&lt;50%) = 0</div>
+          </div>
+        </div>
+      `;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
+    function openReminderModal(dateStr) {
+      document.getElementById("modal-box").innerHTML = `
+        <h3 class="text-base font-bold text-white mb-3">Add Reminder - ${dateStr}</h3>
+        <div class="space-y-3 text-xs mb-4">
+          <select id="rem-type" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white">
+            <option>Cycle Test</option><option>Assignment</option><option>Note</option>
+          </select>
+          <input id="rem-text" type="text" placeholder="e.g., CT-2 Unit 3" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Cancel</button>
+          <button onclick="saveReminder('${dateStr}')" class="px-4 py-2 rounded-xl cw-grad text-xs font-semibold text-white">Save</button>
+        </div>
+      `;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
+    function saveReminder(dateStr) {
+      const text = document.getElementById("rem-text").value.trim();
+      if (!text) return;
+      if (!portalData.reminders[dateStr]) portalData.reminders[dateStr] = [];
+      portalData.reminders[dateStr].push({ id: Date.now(), type: document.getElementById("rem-type").value, text });
+      savePortalData();
+      closeModal();
+      renderMainView();
+    }
+
+    function openAddExamModal() {
+      document.getElementById("modal-box").innerHTML = `
+        <h3 class="text-base font-bold text-white mb-3">Add Exam Date</h3>
+        <div class="space-y-3 text-xs mb-4">
+          <input id="ex-code" type="text" placeholder="Course Code (e.g. 21PYB101J)" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
+          <input id="ex-name" type="text" placeholder="Course Name" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="ex-date" type="date" class="bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
+            <input id="ex-slot" type="text" value="Forenoon 10:00-01:00" class="bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Cancel</button>
+          <button onclick="saveExam()" class="px-4 py-2 rounded-xl cw-grad text-xs font-semibold text-white">Add</button>
+        </div>
+      `;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
+    function saveExam() {
+      const name = document.getElementById("ex-name").value.trim();
+      const date = document.getElementById("ex-date").value;
+      if (!name || !date) return showToast("Enter course name and date.", "error");
+      portalData.exams.push({
+        code: document.getElementById("ex-code").value.trim().toUpperCase() || "EXAM",
+        name, date, slot: document.getElementById("ex-slot").value.trim()
+      });
+      savePortalData();
+      closeModal();
+      renderMainView();
+    }
+
+    function closeModal() { document.getElementById("modal-backdrop").classList.add("hidden"); }
+
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toast-container");
+      const styles = {
+        success: "border-emerald-500/40 text-emerald-200 bg-[#071a14]/95",
+        error: "border-red-500/40 text-red-200 bg-[#1c090d]/95",
+        info: "border-sky-500/40 text-sky-200 bg-[#071429]/95"
+      };
+      const el = document.createElement("div");
+      el.className = "pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md animate-view " + (styles[type] || styles.info);
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("sidebar-logo-slot").innerHTML = getLogoSvg("sidebar");
+      document.getElementById("mobile-logo-slot").innerHTML = getLogoSvg("mobile");
+
+      if (!hasAnySyncedData() && window.AndroidBridge) {
+        const cached = window.AndroidBridge.getLatestHtmlBundle();
+        if (cached && cached.trim().length > 0) parsePortalHtmlBundle(cached);
+      }
+
+      const todayEntry = getTodayCalendarEntry();
+      if (todayEntry && todayEntry.dayOrder) selectedDayOrder = todayEntry.dayOrder;
+
+      readNativeStatus();
+      renderNavigation();
+      renderMainView();
+    });
+  </script>
+</body>
+</html>
