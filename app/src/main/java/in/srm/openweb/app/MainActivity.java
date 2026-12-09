@@ -51,16 +51,25 @@ public class MainActivity extends Activity {
 
     private static final long AUTO_SYNC_INTERVAL_MS = 10L * 60L * 1000L; // 10 minutes
     private static final long RESUME_MIN_GAP_MS = 60_000L;               // 1 minute
-    private static final long STEP_TIMEOUT_MS = 18_000L;                 // 18 seconds per step
+    private static final long STEP_TIMEOUT_MS = 20_000L;                 // 20 seconds per section
 
+    // Exact 6 sections & ready selectors from working server.py
     private static final int[] FORM_IDS = new int[]{17, 9, 13, 10, 129, 24};
     private static final String[] SECTION_NAMES = new String[]{
             "Personal Details",
-            "Attendance",
-            "Internal Marks",
+            "Attendance Details",
+            "Internal Mark Details",
             "Timetable",
             "Academic Calendar",
             "Provisional Results"
+    };
+    private static final String[] READY_SELECTORS = new String[]{
+            "#divMainDetails .card",
+            "#divMainDetails table",
+            "#divMainDetails table",
+            "#divMainDetails table",
+            "#divAcademicCalenderDetails .ac-tr",
+            "#divMainDetails .card"
     };
 
     private WebView uiWebView;
@@ -81,30 +90,45 @@ public class MainActivity extends Activity {
     private volatile String lastSyncTime = "";
     private volatile String latestHtmlBundle = "";
 
+    private WebExtension.Port activePort = null;
     private boolean extensionReady = false;
     private boolean isPortalVisible = false;
     private boolean canPortalGoBack = false;
     private boolean syncWanted = false;
+    private boolean awaitingCapture = false;
     private int syncStep = -1;
+    private int capturedSections = 0;
     private long lastCheckEpochMs = 0L;
 
     private final Runnable watchdogRunnable = () -> {
-        if (isSyncing && htmlBundle.length() > 100) {
-            finishSync();
-        } else if (isSyncing) {
-            isChecking = false;
-            isSyncing = false;
-            syncWanted = false;
-            syncStep = -1;
-            statusText = "Sync timed out - tap dot to retry";
-            if (isPortalVisible) {
-                showDashboardView();
+        if (isSyncing) {
+            // Skip stalled section and continue remaining sections if port is still alive
+            if (activePort != null && syncStep >= 0 && syncStep + 1 < FORM_IDS.length) {
+                syncStep++;
+                sendNavigateCommand(activePort, syncStep);
+                return;
+            }
+            if (capturedSections > 0 && htmlBundle.length() > 100) {
+                finishSync();
             } else {
-                notifyUiStatus();
+                isChecking = false;
+                isSyncing = false;
+                syncWanted = false;
+                awaitingCapture = false;
+                syncStep = -1;
+                statusText = isConnected
+                        ? "Sync timed out - tap Live to retry"
+                        : "Portal check timed out - tap dot to sign in";
+                if (isPortalVisible) {
+                    showDashboardView();
+                } else {
+                    notifyUiStatus();
+                }
             }
         } else if (isChecking) {
             isChecking = false;
             syncWanted = false;
+            awaitingCapture = false;
             syncStep = -1;
             isConnected = false;
             statusText = "Portal check timed out - tap dot to sign in";
@@ -122,13 +146,27 @@ public class MainActivity extends Activity {
         }
     };
 
+    private final WebExtension.PortDelegate portDelegate = new WebExtension.PortDelegate() {
+        @Override
+        public void onPortMessage(Object message, WebExtension.Port port) {
+            if (message instanceof JSONObject) {
+                handlePortMessage((JSONObject) message, port);
+            }
+        }
+
+        @Override
+        public void onDisconnect(WebExtension.Port port) {
+            if (activePort == port) {
+                activePort = null;
+            }
+        }
+    };
+
     private final WebExtension.MessageDelegate bridgeDelegate = new WebExtension.MessageDelegate() {
         @Override
-        public GeckoResult<Object> onMessage(String nativeApp, Object message, WebExtension.MessageSender sender) {
-            if (!(message instanceof JSONObject)) {
-                return null;
-            }
-            return handleExtensionMessage((JSONObject) message);
+        public void onConnect(WebExtension.Port port) {
+            activePort = port;
+            port.setDelegate(portDelegate);
         }
     };
 
@@ -213,6 +251,7 @@ public class MainActivity extends Activity {
                     isChecking = false;
                     isSyncing = false;
                     syncWanted = false;
+                    awaitingCapture = false;
                     syncStep = -1;
                     isConnected = false;
                     statusText = "Offline or portal unreachable";
@@ -227,6 +266,7 @@ public class MainActivity extends Activity {
         });
 
         portalSession.open(geckoRuntime);
+        // Keep portalSession permanently attached to geckoView
         geckoView.setSession(portalSession);
         portalSession.setActive(true);
 
@@ -254,11 +294,14 @@ public class MainActivity extends Activity {
         isPortalVisible = true;
         syncWanted = true;
         syncStep = -1;
+        awaitingCapture = false;
         isSyncing = false;
         isChecking = false;
+        capturedSections = 0;
         mainHandler.removeCallbacks(watchdogRunnable);
 
         portalStatusLabel.setText(forceLoginUrl ? "SRM Portal - Enter CAPTCHA & Login" : "Syncing SRM Portal...");
+        // Always make portalContainer VISIBLE and attach session BEFORE loading LOGIN_URL
         uiWebView.setVisibility(View.GONE);
         portalContainer.setVisibility(View.VISIBLE);
         ensureSessionAttached();
@@ -270,6 +313,7 @@ public class MainActivity extends Activity {
 
     private void showDashboardView() {
         isPortalVisible = false;
+        // Keep portalSession permanently attached; use INVISIBLE (never GONE, never releaseSession)
         portalContainer.setVisibility(View.INVISIBLE);
         uiWebView.setVisibility(View.VISIBLE);
         ensureSessionAttached();
@@ -284,7 +328,9 @@ public class MainActivity extends Activity {
         isChecking = true;
         isSyncing = false;
         syncWanted = true;
+        awaitingCapture = false;
         syncStep = -1;
+        capturedSections = 0;
         htmlBundle.setLength(0);
         statusText = showPortalWhileSyncing ? "Opening portal to sync..." : "Checking portal session...";
 
@@ -306,44 +352,86 @@ public class MainActivity extends Activity {
         mainHandler.postDelayed(watchdogRunnable, STEP_TIMEOUT_MS);
     }
 
-    private GeckoResult<Object> handleExtensionMessage(JSONObject msg) {
-        String type = msg.optString("type", "");
-        JSONObject reply = new JSONObject();
+    private void sendNavigateCommand(WebExtension.Port port, int step) {
+        awaitingCapture = true;
+        statusText = "Syncing " + SECTION_NAMES[step] + " (" + (step + 1) + "/" + FORM_IDS.length + ")...";
+        if (isPortalVisible) {
+            portalStatusLabel.setText(statusText);
+        }
+        notifyUiStatus();
+        resetWatchdog();
 
         try {
-            if ("LOGIN_PAGE".equals(type)) {
+            JSONObject cmd = new JSONObject();
+            cmd.put("action", "NAVIGATE_FORM");
+            cmd.put("formId", FORM_IDS[step]);
+            cmd.put("step", step);
+            cmd.put("readySelector", READY_SELECTORS[step]);
+            port.postMessage(cmd);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed sending NAVIGATE_FORM", e);
+        }
+    }
+
+    private void sendCaptureCommand(WebExtension.Port port, int step) {
+        statusText = "Reading " + SECTION_NAMES[step] + " (" + (step + 1) + "/" + FORM_IDS.length + ")...";
+        if (isPortalVisible) {
+            portalStatusLabel.setText(statusText);
+        }
+        notifyUiStatus();
+        resetWatchdog();
+
+        try {
+            JSONObject cmd = new JSONObject();
+            cmd.put("action", "CAPTURE_SECTION");
+            cmd.put("step", step);
+            cmd.put("readySelector", READY_SELECTORS[step]);
+            port.postMessage(cmd);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed sending CAPTURE_SECTION", e);
+        }
+    }
+
+    private void handlePortMessage(JSONObject msg, WebExtension.Port port) {
+        String type = msg.optString("type", "");
+
+        if ("PAGE_LOADED".equals(type)) {
+            String state = msg.optString("state", "");
+
+            if ("LOGIN".equals(state)) {
                 mainHandler.removeCallbacks(watchdogRunnable);
                 isConnected = false;
                 isChecking = false;
                 isSyncing = false;
+                awaitingCapture = false;
                 syncStep = -1;
                 statusText = "Portal logged out - tap red dot to sign in";
-                notifyUiStatus();
-
                 if (isPortalVisible) {
                     portalStatusLabel.setText("SRM Portal - Enter CAPTCHA & Login");
                 } else {
                     syncWanted = false;
                 }
-                reply.put("action", "NONE");
-                return GeckoResult.fromValue(reply);
+                notifyUiStatus();
+                return;
             }
 
-            if ("LOGGED_IN".equals(type)) {
+            if ("PORTAL".equals(state)) {
                 isConnected = true;
                 isChecking = false;
 
-                if (syncWanted && syncStep == -1) {
+                // Full page reload just completed for the current syncStep -> capture its #divMainDetails
+                if (isSyncing && awaitingCapture && syncStep >= 0 && syncStep < FORM_IDS.length) {
+                    sendCaptureCommand(port, syncStep);
+                    return;
+                }
+
+                // Fresh login or check succeeded -> show portal visibly and start 6-section loop from step 0
+                if (syncWanted && !isSyncing) {
                     isSyncing = true;
                     syncStep = 0;
+                    capturedSections = 0;
                     htmlBundle.setLength(0);
 
-                    String initialHtml = msg.optString("html", "");
-                    if (!initialHtml.isEmpty()) {
-                        htmlBundle.append("\n").append(initialHtml);
-                    }
-
-                    // Show portal while rapidly stepping through all 6 subpages so GeckoView renders every tab reliably
                     if (!isPortalVisible) {
                         isPortalVisible = true;
                         uiWebView.setVisibility(View.GONE);
@@ -351,52 +439,36 @@ public class MainActivity extends Activity {
                         ensureSessionAttached();
                     }
 
-                    statusText = "Syncing " + SECTION_NAMES[0] + " (1/" + FORM_IDS.length + ")...";
-                    portalStatusLabel.setText(statusText);
-                    notifyUiStatus();
-                    resetWatchdog();
-
-                    reply.put("action", "NAVIGATE_FORM");
-                    reply.put("formId", FORM_IDS[0]);
-                    reply.put("step", 0);
-                    return GeckoResult.fromValue(reply);
-                }
-
-                if (isSyncing && syncStep >= 0 && syncStep < FORM_IDS.length) {
-                    String sectionHtml = msg.optString("html", "");
-                    if (!sectionHtml.isEmpty()) {
-                        htmlBundle.append("\n").append(sectionHtml);
-                    }
-                    syncStep++;
-                    if (syncStep < FORM_IDS.length) {
-                        statusText = "Syncing " + SECTION_NAMES[syncStep] + " (" + (syncStep + 1) + "/" + FORM_IDS.length + ")...";
-                        if (isPortalVisible) {
-                            portalStatusLabel.setText(statusText);
-                        }
-                        notifyUiStatus();
-                        resetWatchdog();
-
-                        reply.put("action", "NAVIGATE_FORM");
-                        reply.put("formId", FORM_IDS[syncStep]);
-                        reply.put("step", syncStep);
-                        return GeckoResult.fromValue(reply);
-                    } else {
-                        finishSync();
-                        reply.put("action", "DONE");
-                        return GeckoResult.fromValue(reply);
-                    }
+                    sendNavigateCommand(port, 0);
+                    return;
                 }
 
                 statusText = "Connected to SRM Portal";
                 notifyUiStatus();
-                reply.put("action", "NONE");
-                return GeckoResult.fromValue(reply);
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Error handling extension message", e);
+            return;
         }
 
-        return GeckoResult.fromValue(reply);
+        if ("SECTION_DATA".equals(type)) {
+            int step = msg.optInt("step", -1);
+            if (!isSyncing || step != syncStep) {
+                return;
+            }
+            awaitingCapture = false;
+
+            String sectionHtml = msg.optString("html", "");
+            if (!sectionHtml.trim().isEmpty()) {
+                htmlBundle.append("\n").append(sectionHtml);
+                capturedSections++;
+            }
+
+            syncStep++;
+            if (syncStep < FORM_IDS.length) {
+                sendNavigateCommand(port, syncStep);
+            } else {
+                finishSync();
+            }
+        }
     }
 
     private void finishSync() {
@@ -404,6 +476,7 @@ public class MainActivity extends Activity {
         isSyncing = false;
         isChecking = false;
         syncWanted = false;
+        awaitingCapture = false;
         syncStep = -1;
         isConnected = true;
 
@@ -556,7 +629,9 @@ public class MainActivity extends Activity {
                 isChecking = false;
                 isSyncing = false;
                 syncWanted = false;
+                awaitingCapture = false;
                 syncStep = -1;
+                capturedSections = 0;
                 latestHtmlBundle = "";
                 lastSyncTime = "";
                 statusText = "Logged out - tap red dot to sign in";

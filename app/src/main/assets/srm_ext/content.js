@@ -2,28 +2,26 @@
   if (window.__owBridgeBooted) return;
   window.__owBridgeBooted = true;
 
-  const STEP_KEY = "ow_expected_step";
-  let activeAjaxTimer = null;
+  let port = null;
+  let isUnloading = false;
+  let navTimers = [];
+
+  function clearNavTimers() {
+    for (const id of navTimers) {
+      clearTimeout(id);
+      clearInterval(id);
+    }
+    navTimers = [];
+  }
 
   window.addEventListener("beforeunload", () => {
-    if (activeAjaxTimer) {
-      clearInterval(activeAjaxTimer);
-      activeAjaxTimer = null;
-    }
+    isUnloading = true;
+    clearNavTimers();
   });
-
-  async function sendToAndroid(payload) {
-    try {
-      return await browser.runtime.sendNativeMessage("srmBridge", payload);
-    } catch (e) {
-      return await browser.runtime.sendMessage(payload);
-    }
-  }
 
   function isLoggedInDom() {
     return !!(
       document.querySelector('a[onclick*="funSetFormId"]') ||
-      document.querySelector('a[href*="funSetFormId"]') ||
       (window.wrappedJSObject && typeof window.wrappedJSObject.funSetFormId === "function")
     );
   }
@@ -36,53 +34,42 @@
     );
   }
 
-  function matchesStepMarker(step) {
+  function getMainDetailsHtml() {
     const main = document.getElementById("divMainDetails");
-    const txt = (main ? main.innerText : (document.body ? document.body.innerText : "")) || "";
-    const fullTxt = (document.body ? document.body.innerText : txt) || "";
-    switch (Number(step)) {
-      case 0: return /general details|register no|student name/i.test(fullTxt);
-      case 1: return /max\.\s*hours/i.test(fullTxt) && /att\.\s*hours/i.test(fullTxt);
-      case 2: return /mark\s*\/\s*max/i.test(fullTxt) || /internal\s*mark/i.test(fullTxt);
-      case 3: return !!document.querySelector("#subjectTab") || /assigned faculty/i.test(fullTxt);
-      case 4: return !!document.querySelector("tr.ac-tr");
-      case 5: return /provisional results|no online results/i.test(fullTxt);
-      default: return txt.trim().length > 80;
-    }
-  }
-
-  function getSectionHtml(step) {
-    let out = "";
-    const main = document.getElementById("divMainDetails");
-    if (main) out += main.innerHTML;
+    let out = main ? main.innerHTML : "";
     const ac = document.getElementById("divAcademicCalenderDetails");
-    if (ac && (!main || !main.contains(ac))) out += "\n" + ac.outerHTML;
-
-    if (step !== undefined && step !== null && Number(step) >= 0) {
-      const s = Number(step);
-      const hasInOut =
-        (s === 0 && /general details|register no/i.test(out)) ||
-        (s === 1 && /max\.\s*hours/i.test(out)) ||
-        (s === 2 && /mark\s*\/\s*max/i.test(out)) ||
-        (s === 3 && (/subjectTab/i.test(out) || /assigned faculty/i.test(out))) ||
-        (s === 4 && /ac-tr/i.test(out)) ||
-        (s === 5 && /provisional results/i.test(out));
-      if (!hasInOut && document.body) {
-        out = document.body.innerHTML;
-      }
+    if (ac && (!main || !main.contains(ac))) {
+      out += "\n" + ac.outerHTML;
     }
-
-    if (!out.trim() && document.body) out = document.body.innerHTML;
     return out;
   }
 
-  function clickFormLink(numId) {
+  function sendPort(obj) {
+    if (!port) return;
+    try {
+      port.postMessage(obj);
+    } catch (e) {}
+  }
+
+  function runScriptTag(numId) {
+    try {
+      const s = document.createElement("script");
+      s.textContent = "try{if(typeof funSetFormId==='function'){funSetFormId(" + numId + ");}}catch(e){}";
+      (document.head || document.documentElement).appendChild(s);
+      s.remove();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function clickMenuLink(numId) {
     try {
       const rx = new RegExp("funSetFormId\\s*\\(\\s*['\"]?" + numId + "['\"]?\\s*[,)]");
-      const els = document.querySelectorAll('a[onclick*="funSetFormId"], a[href*="funSetFormId"], [onclick*="funSetFormId"]');
-      for (const el of els) {
-        const attr = (el.getAttribute("onclick") || "") + " " + (el.getAttribute("href") || "");
-        if (rx.test(attr)) {
+      const links = document.querySelectorAll('a[onclick*="funSetFormId"], [onclick*="funSetFormId"]');
+      for (const el of links) {
+        const oc = el.getAttribute("onclick") || "";
+        if (rx.test(oc)) {
           el.click();
           return true;
         }
@@ -91,122 +78,136 @@
     return false;
   }
 
-  function callWrappedFunSetFormId(numId) {
+  function runWrappedOrJsUrl(numId) {
     try {
       if (window.wrappedJSObject && typeof window.wrappedJSObject.funSetFormId === "function") {
         window.wrappedJSObject.funSetFormId(numId);
         return true;
       }
     } catch (e) {}
+    try {
+      window.location.href = "javascript:funSetFormId(" + numId + ");void(0);";
+      return true;
+    } catch (e) {}
     return false;
   }
 
-  function navigateForm(formId, step) {
-    if (activeAjaxTimer) {
-      clearInterval(activeAjaxTimer);
-      activeAjaxTimer = null;
-    }
-
-    const numId = Number(formId);
-    const numStep = Number(step);
-    try { sessionStorage.setItem(STEP_KEY, String(numStep)); } catch (e) {}
-
-    const prevHtml = getSectionHtml(-1);
+  function waitAndCapture(step, readySelector) {
+    clearNavTimers();
     const startedAt = Date.now();
-    let clickedFallback = false;
-
-    const called = callWrappedFunSetFormId(numId);
-    if (!called) {
-      clickedFallback = clickFormLink(numId);
-    }
-
-    // Handles both full-page reload (beforeunload cancels timer) and in-place AJAX updates cleanly
-    activeAjaxTimer = setInterval(async () => {
-      const elapsed = Date.now() - startedAt;
-      const currentHtml = getSectionHtml(-1);
-
-      if (!clickedFallback && elapsed >= 900 && currentHtml === prevHtml && !matchesStepMarker(numStep)) {
-        clickedFallback = true;
-        clickFormLink(numId);
+    const iv = setInterval(() => {
+      if (isUnloading) {
+        clearInterval(iv);
+        return;
       }
+      const elapsed = Date.now() - startedAt;
+      const hasReady = readySelector ? !!document.querySelector(readySelector) : true;
+      const html = getMainDetailsHtml();
 
-      const matched = matchesStepMarker(numStep);
-      const changed = currentHtml !== prevHtml && currentHtml.length > 60;
+      if ((hasReady && html.trim().length > 40) || elapsed >= 12000) {
+        clearInterval(iv);
+        sendPort({
+          type: "SECTION_DATA",
+          step: Number(step),
+          matched: hasReady,
+          chars: html.length,
+          html: html
+        });
+      }
+    }, 200);
+    navTimers.push(iv);
+  }
 
-      if ((matched && (changed || elapsed >= 1400)) || elapsed >= 6200) {
-        clearInterval(activeAjaxTimer);
-        activeAjaxTimer = null;
-        try { sessionStorage.removeItem(STEP_KEY); } catch (e) {}
-        try {
-          const reply = await sendToAndroid({
-            type: "LOGGED_IN",
-            html: getSectionHtml(numStep),
-            step: numStep,
-            matched: matched,
-            url: window.location.href
-          });
-          handleCommand(reply);
-        } catch (e) {}
+  function triggerNavigation(formId, step, readySelector) {
+    clearNavTimers();
+    const numId = Number(formId);
+    const prevHtml = getMainDetailsHtml();
+    const startedAt = Date.now();
+
+    // 1. Primary: Main-world <script> execution (exact equivalent of server.py page.evaluate)
+    runScriptTag(numId);
+
+    // 2. Fallback at 900ms if page has not started unloading or updated
+    navTimers.push(setTimeout(() => {
+      if (isUnloading) return;
+      if (getMainDetailsHtml() === prevHtml) {
+        if (!clickMenuLink(numId)) {
+          runWrappedOrJsUrl(numId);
+        }
+      }
+    }, 900));
+
+    // 3. Second fallback at 2000ms if still on same DOM
+    navTimers.push(setTimeout(() => {
+      if (isUnloading) return;
+      if (getMainDetailsHtml() === prevHtml) {
+        runWrappedOrJsUrl(numId);
+      }
+    }, 2000));
+
+    // 4. In-place AJAX detector (only fires if SRM updates #divMainDetails without reloading page)
+    const ajaxWatch = setInterval(() => {
+      if (isUnloading) {
+        clearInterval(ajaxWatch);
+        return;
+      }
+      const elapsed = Date.now() - startedAt;
+      const curHtml = getMainDetailsHtml();
+      const changed = curHtml !== prevHtml && curHtml.trim().length > 60;
+      const hasReady = readySelector ? !!document.querySelector(readySelector) : true;
+
+      if ((changed && hasReady && elapsed >= 700) || elapsed >= 11000) {
+        clearInterval(ajaxWatch);
+        sendPort({
+          type: "SECTION_DATA",
+          step: Number(step),
+          matched: hasReady && changed,
+          chars: curHtml.length,
+          html: curHtml
+        });
       }
     }, 250);
+    navTimers.push(ajaxWatch);
   }
 
-  function handleCommand(reply) {
-    if (!reply || !reply.action) return;
-    if (reply.action === "NAVIGATE_FORM") {
-      navigateForm(reply.formId, reply.step);
+  function handleCommand(cmd) {
+    if (!cmd || !cmd.action) return;
+    if (cmd.action === "NAVIGATE_FORM") {
+      triggerNavigation(cmd.formId, cmd.step, cmd.readySelector || "#divMainDetails");
+    } else if (cmd.action === "CAPTURE_SECTION") {
+      waitAndCapture(cmd.step, cmd.readySelector || "#divMainDetails");
     }
   }
 
-  async function reportCurrentPage() {
-    if (isLoggedInDom()) {
-      let pendingStepStr = "";
-      try { pendingStepStr = sessionStorage.getItem(STEP_KEY) || ""; } catch (e) {}
-
-      if (pendingStepStr !== "") {
-        const pendingStep = Number(pendingStepStr);
-        for (let i = 0; i < 28; i++) {
-          if (matchesStepMarker(pendingStep)) break;
-          await new Promise((r) => setTimeout(r, 200));
-        }
-        try { sessionStorage.removeItem(STEP_KEY); } catch (e) {}
-        try {
-          const reply = await sendToAndroid({
-            type: "LOGGED_IN",
-            html: getSectionHtml(pendingStep),
-            step: pendingStep,
-            matched: matchesStepMarker(pendingStep),
-            url: window.location.href
-          });
-          handleCommand(reply);
-        } catch (e) {}
-      } else {
-        for (let i = 0; i < 8; i++) {
-          const d = document.getElementById("divMainDetails");
-          if (d && d.innerHTML.trim().length > 80) break;
-          await new Promise((r) => setTimeout(r, 250));
-        }
-        try {
-          const reply = await sendToAndroid({
-            type: "LOGGED_IN",
-            html: getSectionHtml(-1),
-            step: -1,
-            url: window.location.href
-          });
-          handleCommand(reply);
-        } catch (e) {}
-      }
-    } else if (isLoginDom()) {
-      try { sessionStorage.removeItem(STEP_KEY); } catch (e) {}
+  function connectAndAnnounce() {
+    try {
+      port = browser.runtime.connectNative("srmBridge");
+    } catch (e) {
       try {
-        const reply = await sendToAndroid({
-          type: "LOGIN_PAGE",
-          url: window.location.href
-        });
-        handleCommand(reply);
-      } catch (e) {}
+        port = browser.runtime.connect({ name: "srmBridgeProxy" });
+      } catch (e2) {
+        return;
+      }
+    }
+
+    port.onMessage.addListener((msg) => {
+      handleCommand(msg);
+    });
+
+    if (isLoggedInDom()) {
+      sendPort({
+        type: "PAGE_LOADED",
+        state: "PORTAL",
+        url: window.location.href
+      });
+    } else if (isLoginDom()) {
+      sendPort({
+        type: "PAGE_LOADED",
+        state: "LOGIN",
+        url: window.location.href
+      });
     }
   }
 
-  setTimeout(reportCurrentPage, 250);
+  setTimeout(connectAndAnnounce, 200);
 })();
