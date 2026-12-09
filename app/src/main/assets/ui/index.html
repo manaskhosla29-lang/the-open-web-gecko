@@ -351,7 +351,8 @@
         portalData.attendance.courses.length > 0 ||
         portalData.marks.length > 0 ||
         portalData.timetable.courses.length > 0 ||
-        portalData.calendar.days.length > 0
+        portalData.calendar.days.length > 0 ||
+        portalData.exams.length > 0
       );
     }
 
@@ -409,7 +410,7 @@
       if (!nativeStatus.connected) {
         window.AndroidBridge.openPortalLogin();
       } else {
-        showToast("Syncing all 6 portal tabs...", "info");
+        showToast("Syncing all 7 portal tabs...", "info");
         window.AndroidBridge.syncNow();
       }
     }
@@ -439,7 +440,7 @@
           const nativeLog = (window.AndroidBridge && window.AndroidBridge.getDebugLog) ? window.AndroidBridge.getDebugLog() : "";
           lastSyncDebug = "Total HTML: " + rawHtml.length + " chars\n" + nativeLog;
           renderMainView();
-          showToast("0 tables matched — see Sync Diagnostic below.", "error");
+          showToast("0 tables matched - see Sync Diagnostic below.", "error");
         }
       } else {
         showToast("No portal HTML captured yet. Tap Live to retry.", "error");
@@ -459,15 +460,22 @@
       return (el ? el.textContent : "").replace(/\s+/g, " ").trim();
     }
 
+    function escHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
     /* -----------------------------------------------------------
-       SRMIST PORTAL HTML PARSER (RESILIENT TO MOBILE MARKUP)
+       SRMIST PORTAL HTML PARSER
        ----------------------------------------------------------- */
     function parsePortalHtmlBundle(rawHtml) {
       const parser = new DOMParser();
       const doc = parser.parseFromString(rawHtml, "text/html");
       const found = [];
+      const monthMap = { jan:"01", feb:"02", mar:"03", apr:"04", may:"05", jun:"06", jul:"07", aug:"08", sep:"09", oct:"10", nov:"11", dec:"12" };
 
       Array.from(doc.querySelectorAll("table")).forEach(tbl => {
+        if (tbl.closest(".ow-mark-components")) return;
+
         let headerNodes = Array.from(tbl.querySelectorAll("thead th, thead td"));
         if (!headerNodes.length) {
           const firstRow = tbl.querySelector("tr");
@@ -478,7 +486,9 @@
           ? Array.from(tbl.querySelectorAll("tbody tr"))
           : Array.from(tbl.querySelectorAll("tr")).slice(1);
 
-        if (headers.some(h => h.includes("code")) && headers.some(h => h.includes("max. hours")) && headers.some(h => h.includes("att. hours"))) {
+        // 1A. Attendance (8-column mid-semester hours table)
+        const isAtt8 = headers.some(h => h.includes("code")) && headers.some(h => h.includes("max. hours")) && headers.some(h => h.includes("att. hours"));
+        if (isAtt8) {
           const courses = [];
           let totalRow = null;
           bodyRows.forEach(tr => {
@@ -502,7 +512,8 @@
                   absHours: parseFloat(tds[4]) || 0,
                   avgPct: parseFloat(tds[5]) || 0,
                   odmlPct: parseFloat(tds[6]) || 0,
-                  totalPct: parseFloat(tds[7]) || 0
+                  totalPct: parseFloat(tds[7]) || 0,
+                  pctOnly: false
                 });
               }
             }
@@ -519,6 +530,40 @@
           }
         }
 
+        // 1B. Attendance (3-column final percentage summary: Code | Description | Total Percentage)
+        const isAtt3 = !isAtt8 && headers.some(h => h.includes("code")) && headers.some(h => h.includes("description")) && headers.some(h => h.includes("total percentage"));
+        if (isAtt3) {
+          const courses = [];
+          bodyRows.forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(cleanText);
+            if (tds.length >= 3 && tds[0] && tds[0].toLowerCase() !== "total") {
+              const pct = parseFloat(tds[2]) || 0;
+              courses.push({
+                code: tds[0],
+                name: tds[1],
+                maxHours: 0,
+                attHours: 0,
+                absHours: 0,
+                avgPct: pct,
+                odmlPct: 0,
+                totalPct: pct,
+                pctOnly: true
+              });
+            }
+          });
+          if (courses.length > 0) {
+            portalData.attendance.courses = courses;
+            portalData.attendance.total = null;
+            const headerCard = tbl.closest(".card")?.querySelector(".card-header");
+            if (headerCard) {
+              const m = headerCard.textContent.match(/During the Period:\s*(.+)/i);
+              if (m) portalData.attendance.period = m[1].replace(/\s+/g, " ").trim();
+            }
+            if (!found.includes("Attendance")) found.push("Attendance");
+          }
+        }
+
+        // 1C. Cumulative Monthly Attendance
         if (headers.some(h => h.includes("month / year")) && headers.some(h => h.includes("present")) && headers.some(h => h.includes("absent"))) {
           const monthly = [];
           bodyRows.forEach(tr => {
@@ -530,7 +575,10 @@
           if (monthly.length > 0) portalData.attendance.monthly = monthly;
         }
 
+        // 2. Internal Marks
         if (headers.some(h => h.includes("code")) && headers.some(h => h.includes("description")) && headers.some(h => h.includes("mark / max"))) {
+          const prevMap = {};
+          (portalData.marks || []).forEach(m => { if (m.code && m.components) prevMap[m.code] = m.components; });
           const marks = [];
           bodyRows.forEach(tr => {
             const tds = Array.from(tr.querySelectorAll("td"));
@@ -540,7 +588,7 @@
               const parts = cleanText(tds[2]).split("/");
               const obtained = parseFloat(parts[0]) || 0;
               const max = parseFloat(parts[1]) || 0;
-              if (code) marks.push({ code, name, obtained, max });
+              if (code) marks.push({ code, name, obtained, max, components: prevMap[code] || [] });
             }
           });
           if (marks.length > 0) {
@@ -549,6 +597,7 @@
           }
         }
 
+        // 3. Timetable Course Table
         if (headers.some(h => h.includes("course code")) && headers.some(h => h.includes("course name")) && headers.some(h => h.includes("assigned faculty"))) {
           const courses = [];
           bodyRows.forEach(tr => {
@@ -565,7 +614,70 @@
             if (!found.includes("Timetable")) found.push("Timetable");
           }
         }
+
+        // 4. Exam Time Table (StudentExamTimeTable.jsp)
+        if (headers.some(h => h.includes("subject code")) && headers.some(h => h.includes("date") && h.includes("session"))) {
+          const syncedExams = [];
+          bodyRows.forEach(tr => {
+            const tds = Array.from(tr.querySelectorAll("td")).map(cleanText);
+            if (tds.length >= 4 && tds[1]) {
+              const sem = tds[0];
+              const code = tds[1];
+              const name = tds[2];
+              const rawDS = tds[3];
+              const hall = tds[4] || "";
+              const seat = tds[5] || "";
+              let isoDate = "";
+              let displayDate = "TBA";
+              let slot = rawDS;
+              const dm = rawDS.match(/(\d{1,2})[-/ ]([A-Za-z]{3})[-/ ](\d{4})\s*(.*)/);
+              if (dm) {
+                const dd = dm[1].padStart(2, "0");
+                const mm = monthMap[dm[2].toLowerCase()] || "01";
+                isoDate = `${dm[3]}-${mm}-${dd}`;
+                displayDate = `${dd}-${dm[2].toUpperCase()}-${dm[3]}`;
+                slot = dm[4].trim() || "Scheduled";
+              } else if (!rawDS || /^[-\s]+$/.test(rawDS)) {
+                slot = "No Written Exam / Practical";
+              }
+              syncedExams.push({ sem, code, name, date: isoDate, displayDate, slot, hall, seat, synced: true });
+            }
+          });
+          if (syncedExams.length > 0) {
+            const manualExams = (portalData.exams || []).filter(e => !e.synced);
+            portalData.exams = [...syncedExams, ...manualExams];
+            if (!found.includes("Exams")) found.push("Exams");
+          }
+        }
       });
+
+      // Attach Component-Wise CA Marks
+      const compMap = {};
+      Array.from(doc.querySelectorAll(".ow-mark-components[data-code]")).forEach(box => {
+        const code = (box.getAttribute("data-code") || "").trim();
+        if (!code) return;
+        const comps = [];
+        Array.from(box.querySelectorAll("tbody tr")).forEach(tr => {
+          const tds = Array.from(tr.querySelectorAll("td")).map(cleanText);
+          if (tds.length >= 3) {
+            const parts = tds[2].split("/");
+            comps.push({
+              date: tds[0],
+              name: tds[1],
+              obtained: parseFloat(parts[0]) || 0,
+              max: parseFloat(parts[1]) || 0,
+              raw: tds[2]
+            });
+          }
+        });
+        if (comps.length > 0) compMap[code] = comps;
+      });
+      if (Object.keys(compMap).length > 0 && portalData.marks.length > 0) {
+        portalData.marks = portalData.marks.map(m => ({
+          ...m,
+          components: compMap[m.code] || m.components || []
+        }));
+      }
 
       const subjectTab = doc.querySelector("#subjectTab");
       if (subjectTab) {
@@ -693,30 +805,37 @@
     }
 
     function calcAttendanceMetrics(course) {
-      const att = course.attHours;
-      const abs = course.absHours;
+      const att = course.attHours || 0;
+      const abs = course.absHours || 0;
       const max = course.maxHours || (att + abs);
-      const rawPct = max > 0 ? (att / max) * 100 : 0;
-      const effPct = useOdmlPct ? Math.min(100, rawPct + (course.odmlPct || 0)) : rawPct;
+      const pctOnly = !!course.pctOnly || (max === 0 && (course.totalPct > 0 || course.avgPct > 0));
+      const rawPct = max > 0 ? (att / max) * 100 : (course.avgPct || course.totalPct || 0);
+      const effPct = pctOnly
+        ? (course.totalPct || rawPct)
+        : (useOdmlPct ? Math.min(100, rawPct + (course.odmlPct || 0)) : rawPct);
       let margin = 0, need = 0;
-      if (rawPct >= 75) margin = Math.floor((att - 0.75 * max) / 0.75);
-      else need = Math.ceil((0.75 * max - att) / 0.25);
-      return { att, abs, max, rawPct, effPct, margin, need, safe: effPct >= 75 };
+      if (!pctOnly) {
+        if (rawPct >= 75) margin = Math.floor((att - 0.75 * max) / 0.75);
+        else need = Math.ceil((0.75 * max - att) / 0.25);
+      }
+      return { att, abs, max, pctOnly, rawPct, effPct, margin, need, safe: effPct >= 75 };
     }
 
     function calcOverallAttendance() {
       const list = portalData.attendance.courses;
       if (!list.length) return null;
-      let sumMax = 0, sumAtt = 0, sumAbs = 0, below75 = 0;
+      let sumMax = 0, sumAtt = 0, sumAbs = 0, below75 = 0, sumRawPct = 0, sumEffPct = 0;
       list.forEach(c => {
         const m = calcAttendanceMetrics(c);
         sumMax += m.max; sumAtt += m.att; sumAbs += m.abs;
+        sumRawPct += m.rawPct; sumEffPct += m.effPct;
         if (!m.safe) below75++;
       });
-      const rawPct = sumMax > 0 ? (sumAtt / sumMax) * 100 : 0;
+      const pctOnly = sumMax === 0;
+      const rawPct = pctOnly ? (sumRawPct / list.length) : (sumAtt / sumMax) * 100;
       const odmlBonus = portalData.attendance.total ? (portalData.attendance.total.odmlPct || 0) : 0;
-      const effPct = useOdmlPct ? Math.min(100, rawPct + odmlBonus) : rawPct;
-      return { sumMax, sumAtt, sumAbs, rawPct, odmlBonus, effPct, below75, count: list.length };
+      const effPct = pctOnly ? (sumEffPct / list.length) : (useOdmlPct ? Math.min(100, rawPct + odmlBonus) : rawPct);
+      return { sumMax, sumAtt, sumAbs, pctOnly, rawPct, odmlBonus, effPct, below75, count: list.length };
     }
 
     function getSRMGrade(pct) {
@@ -846,10 +965,6 @@
     function openMoreSheet() { document.getElementById("more-sheet-backdrop").classList.remove("hidden"); }
     function closeMoreSheet() { document.getElementById("more-sheet-backdrop").classList.add("hidden"); }
 
-    function escHtml(s) {
-      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    }
-
     function renderEmptyState(title, desc) {
       return `
         <div class="cw-card p-8 sm:p-10 text-center max-w-xl mx-auto my-6">
@@ -892,7 +1007,7 @@
       if (!hasAnySyncedData()) {
         return renderEmptyState(
           "Connect SRM Student Portal",
-          "Tap the status dot above (or the button below) to sign in with CAPTCHA or sync all 6 portal tabs onto your dashboard."
+          "Tap the status dot above (or the button below) to sign in with CAPTCHA or sync all 7 portal tabs onto your dashboard."
         );
       }
 
@@ -957,7 +1072,7 @@
             <div class="cw-card p-5">
               <div class="flex items-center justify-between gap-2 mb-4">
                 <h3 class="text-base font-bold text-white">Overview</h3>
-                ${att ? `
+                ${att && !att.pctOnly ? `
                   <button onclick="useOdmlPct=!useOdmlPct; renderMainView();" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-400/25 shrink-0">
                     ${useOdmlPct ? "Showing: Total (incl. OD/ML)" : "Showing: Raw %"}
                   </button>
@@ -1043,15 +1158,17 @@
             <h1 class="text-2xl font-bold text-white">Attendance</h1>
             <p class="text-xs text-slate-400 mt-0.5">${portalData.attendance.period || "Synced from sp.srmist.edu.in"}</p>
           </div>
-          <button onclick="useOdmlPct=!useOdmlPct; renderMainView();" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${
-            useOdmlPct ? "cw-grad border-transparent text-white" : "bg-[#0c1426] border-blue-500/20 text-sky-300"
-          }">${useOdmlPct ? "Mode: Total % (incl. OD/ML)" : "Mode: Raw Attendance %"}</button>
+          ${!att.pctOnly ? `
+            <button onclick="useOdmlPct=!useOdmlPct; renderMainView();" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${
+              useOdmlPct ? "cw-grad border-transparent text-white" : "bg-[#0c1426] border-blue-500/20 text-sky-300"
+            }">${useOdmlPct ? "Mode: Total % (incl. OD/ML)" : "Mode: Raw Attendance %"}</button>
+          ` : `<span class="px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/25 text-xs font-semibold text-sky-300">Final Portal Summary</span>`}
         </div>
 
         <div class="cw-card p-5 grid grid-cols-3 text-center mb-6">
           <div>
             <div class="text-2xl sm:text-3xl font-extrabold text-white">${att.effPct.toFixed(2)}%</div>
-            <div class="text-xs text-slate-400 mt-1">${useOdmlPct ? "Total (OD/ML)" : "Overall Raw"}</div>
+            <div class="text-xs text-slate-400 mt-1">${att.pctOnly ? "Course Avg" : (useOdmlPct ? "Total (OD/ML)" : "Overall Raw")}</div>
           </div>
           <div class="border-x border-blue-500/15">
             <div class="text-2xl sm:text-3xl font-extrabold text-white">${att.count}</div>
@@ -1075,16 +1192,25 @@
                     <div class="text-xs text-slate-400 font-medium mt-1">${c.code} - ${credits} credits ${c.odmlPct > 0 ? `- <span class="text-sky-400 font-semibold">OD/ML +${c.odmlPct}%</span>` : ""}</div>
                   </div>
                   <div class="text-right shrink-0">
-                    <div class="text-2xl font-extrabold leading-none ${m.rawPct >= 75 ? "text-[#00e676]" : "text-[#ff5252]"}">${m.rawPct >= 75 ? m.margin : m.need}</div>
-                    <div class="text-[11px] font-semibold mt-1 ${m.rawPct >= 75 ? "text-[#00e676]" : "text-[#ff5252]"}">${m.rawPct >= 75 ? "Margin" : "Need"}</div>
+                    ${m.pctOnly ? `
+                      <div class="text-lg font-extrabold leading-none ${m.safe ? "text-[#00e676]" : "text-[#ff5252]"}">${m.safe ? "Safe" : "Low"}</div>
+                      <div class="text-[11px] font-semibold mt-1 text-slate-400">${m.safe ? "75%+ Met" : "Below 75%"}</div>
+                    ` : `
+                      <div class="text-2xl font-extrabold leading-none ${m.rawPct >= 75 ? "text-[#00e676]" : "text-[#ff5252]"}">${m.rawPct >= 75 ? m.margin : m.need}</div>
+                      <div class="text-[11px] font-semibold mt-1 ${m.rawPct >= 75 ? "text-[#00e676]" : "text-[#ff5252]"}">${m.rawPct >= 75 ? "Margin" : "Need"}</div>
+                    `}
                   </div>
                 </div>
                 <div>
                   <div class="flex items-center justify-between gap-2 mb-2.5">
                     <div class="flex items-center gap-1.5 text-xs font-semibold">
-                      <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">P ${m.att}</span>
-                      <span class="px-2.5 py-0.5 rounded-lg bg-red-500/15 text-red-400 border border-red-500/25">A ${m.abs}</span>
-                      <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/25">T ${m.max}</span>
+                      ${m.pctOnly ? `
+                        <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/25">Final Total %</span>
+                      ` : `
+                        <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">P ${m.att}</span>
+                        <span class="px-2.5 py-0.5 rounded-lg bg-red-500/15 text-red-400 border border-red-500/25">A ${m.abs}</span>
+                        <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/25">T ${m.max}</span>
+                      `}
                     </div>
                     <span class="text-sm font-bold ${m.safe ? "text-white" : "text-red-400"}">${m.effPct.toFixed(2)}%</span>
                   </div>
@@ -1120,6 +1246,47 @@
       `;
     }
 
+    function openMarkComponentsModal(code) {
+      const course = portalData.marks.find(m => m.code === code);
+      if (!course) return;
+      const comps = course.components || [];
+      document.getElementById("modal-box").innerHTML = `
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-sky-400">${escHtml(course.code)}</div>
+            <h3 class="text-base font-bold text-white leading-snug mt-0.5">${escHtml(course.name)}</h3>
+          </div>
+          <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2">X</button>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[#070b17] border border-blue-500/20 flex items-center justify-between mb-4">
+          <span class="text-xs text-slate-400 font-medium">Total Internal Marks</span>
+          <span class="text-lg font-extrabold text-white">${course.obtained.toFixed(2)} <span class="text-xs text-slate-400 font-normal">/ ${course.max.toFixed(2)}</span></span>
+        </div>
+        ${comps.length > 0 ? `
+          <div class="space-y-2.5">
+            ${comps.map(cp => {
+              const pct = cp.max > 0 ? Math.min(100, (cp.obtained / cp.max) * 100) : 0;
+              return `
+                <div class="p-3.5 rounded-xl bg-[#070b17] border border-blue-500/15 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-xs font-bold text-white">${escHtml(cp.name)}</div>
+                      <div class="text-[10px] text-slate-400 mt-0.5">Entered on ${escHtml(cp.date)}</div>
+                    </div>
+                    <div class="text-sm font-extrabold text-sky-300">${cp.obtained.toFixed(2)} <span class="text-xs text-slate-400 font-normal">/ ${cp.max.toFixed(2)}</span></div>
+                  </div>
+                  <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full cw-grad-bar rounded-full" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        ` : `<div class="p-4 rounded-xl bg-[#070b17] text-xs text-slate-400 text-center">No individual CA entries synced yet for this subject. Tap the Live dot to re-sync.</div>`}
+      `;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
     function renderMarks() {
       const mk = calcMarksAndSGPA();
       if (!mk) return renderEmptyState("No Internal Marks Synced Yet", "Tap the portal status dot to sign in and sync your internal marks.");
@@ -1128,7 +1295,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h1 class="text-2xl font-bold text-white">Marks &amp; SGPA Estimate</h1>
-            <p class="text-xs text-slate-400 mt-0.5">Weighted by exact course credits from your Timetable</p>
+            <p class="text-xs text-slate-400 mt-0.5">Tap any subject's total marks to view individual CA-1 / CA-2 / CA-3 scores</p>
           </div>
           <button onclick="openSGPAInfoModal()" class="px-3.5 py-2 rounded-xl bg-[#0c1426] border border-blue-500/20 text-xs text-sky-400 font-semibold">SRMIST CBCS Scale</button>
         </div>
@@ -1165,16 +1332,22 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           ${mk.courses.map(c => {
             const expanded = !!expandedMarkCards[c.code];
+            const comps = c.components || [];
             return `
-              <div class="cw-card p-5 space-y-3.5">
+              <div class="cw-card cw-card-hover p-5 space-y-3.5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0 flex-1">
                     <h3 class="text-sm sm:text-base font-bold text-white leading-snug">${c.name}</h3>
                     <div class="text-xs text-slate-400 font-medium mt-1">${c.code} - ${c.type} - ${c.credits} cr</div>
                   </div>
                   <div class="text-right shrink-0">
-                    <div class="text-base font-extrabold text-white">${c.obtained.toFixed(2)} <span class="text-xs text-slate-400 font-normal">/ ${c.max}</span></div>
-                    <span class="inline-block mt-1 px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${c.grade.bg} ${c.grade.color}">${c.grade.letter} (${c.grade.gp})</span>
+                    <button onclick="openMarkComponentsModal('${c.code}')" class="px-2.5 py-1 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/30 transition text-right">
+                      <div class="text-base font-extrabold text-white leading-tight">${c.obtained.toFixed(2)} <span class="text-xs text-slate-400 font-normal">/ ${c.max}</span></div>
+                      <div class="text-[10px] font-semibold text-sky-400">${comps.length ? comps.length + " CA Details" : "View CA"}</div>
+                    </button>
+                    <div class="mt-1.5">
+                      <span class="inline-block px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${c.grade.bg} ${c.grade.color}">${c.grade.letter} (${c.grade.gp})</span>
+                    </div>
                   </div>
                 </div>
                 <div class="w-full h-2.5 bg-slate-800/90 rounded-full overflow-hidden">
@@ -1183,11 +1356,22 @@
                 <div class="flex items-center justify-between text-xs pt-1">
                   <span class="text-slate-400">Current: ${c.currentPct.toFixed(1)}% - Projected: ${c.projectedPct.toFixed(1)}%</span>
                   <button onclick="expandedMarkCards['${c.code}']=!expandedMarkCards['${c.code}']; renderMainView();" class="text-sky-400 hover:text-sky-300 font-semibold">
-                    ${expanded ? "Hide Targets" : "Targets"}
+                    ${expanded ? "Hide Details" : "Targets & CA"}
                   </button>
                 </div>
                 ${expanded ? `
-                  <div class="p-3.5 rounded-xl bg-[#070b17] border border-blue-500/20 space-y-2 text-xs">
+                  <div class="p-3.5 rounded-xl bg-[#070b17] border border-blue-500/20 space-y-2.5 text-xs">
+                    ${comps.length > 0 ? `
+                      <div class="space-y-1.5 pb-2.5 border-b border-blue-500/15">
+                        <div class="text-[11px] font-bold text-sky-300">Individual CA Breakdown</div>
+                        ${comps.map(cp => `
+                          <div class="flex items-center justify-between gap-2 text-slate-200">
+                            <span>${escHtml(cp.name)} <span class="text-[10px] text-slate-500">(${escHtml(cp.date)})</span></span>
+                            <span class="font-bold text-white">${cp.obtained.toFixed(2)} / ${cp.max.toFixed(2)}</span>
+                          </div>
+                        `).join("")}
+                      </div>
+                    ` : ""}
                     ${c.remainingMax > 0 ? `
                       <div class="text-slate-300">Remaining weight: <strong class="text-white">${c.remainingMax.toFixed(1)} marks</strong> (out of 100)</div>
                       <div class="flex flex-wrap gap-2 text-[11px] font-medium">
@@ -1314,6 +1498,7 @@
       const impact = [];
       if (selectedHolidayDates.length > 0 && portalData.attendance.courses.length > 0) {
         portalData.attendance.courses.forEach(c => {
+          if (!c.maxHours) return;
           let missed = 0;
           selectedHolidayDates.forEach(dateStr => {
             const entry = days.find(d => d.date === dateStr);
@@ -1400,7 +1585,7 @@
                     </div>
                   `).join("")}
                 </div>
-              ` : `<div class="p-4 rounded-xl bg-[#070b17] text-xs text-slate-400 text-center">No working days selected.</div>`}
+              ` : `<div class="p-4 rounded-xl bg-[#070b17] text-xs text-slate-400 text-center">No working days selected (requires hourly attendance table).</div>`}
             </div>
           </div>
         </div>
@@ -1496,33 +1681,58 @@
     }
 
     function renderExams() {
+      const todayMidnight = new Date();
+      todayMidnight.setHours(0, 0, 0, 0);
+      const sorted = [...portalData.exams].map((ex, origIdx) => ({ ...ex, origIdx })).sort((a, b) => {
+        if (a.date && b.date) return a.date.localeCompare(b.date);
+        if (a.date) return -1;
+        if (b.date) return 1;
+        return a.code.localeCompare(b.code);
+      });
+
       return `
         <div class="flex items-center justify-between mb-5">
           <div>
             <h1 class="text-2xl font-bold text-white">Exam Schedule</h1>
-            <p class="text-xs text-slate-400 mt-0.5">Manage your exam dates &amp; countdowns</p>
+            <p class="text-xs text-slate-400 mt-0.5">Synced from SRM Exam Time Table + custom entries</p>
           </div>
           <button onclick="openAddExamModal()" class="px-3.5 py-2 rounded-xl cw-grad text-xs font-semibold text-white">+ Add Exam</button>
         </div>
-        ${portalData.exams.length ? `
+        ${sorted.length ? `
           <div class="space-y-3">
-            ${portalData.exams.sort((a,b) => a.date.localeCompare(b.date)).map((ex, idx) => {
-              const diff = Math.ceil((new Date(ex.date) - new Date()) / (1000*60*60*24));
+            ${sorted.map(ex => {
+              let badgeText = "TBA";
+              let badgeCls = "bg-slate-700/60 text-slate-300";
+              if (ex.date) {
+                const exDate = new Date(ex.date + "T00:00:00");
+                const diff = Math.round((exDate - todayMidnight) / (1000 * 60 * 60 * 24));
+                if (diff > 0) {
+                  badgeText = diff + "d left";
+                  badgeCls = diff <= 3 ? "bg-amber-500/20 text-amber-300" : "bg-sky-500/15 text-sky-300";
+                } else if (diff === 0) {
+                  badgeText = "Today";
+                  badgeCls = "bg-emerald-500/20 text-emerald-300";
+                } else {
+                  badgeText = "Done";
+                  badgeCls = "bg-slate-800 text-slate-500";
+                }
+              }
               return `
                 <div class="cw-card p-4 flex items-center justify-between gap-4">
                   <div class="min-w-0 flex-1">
-                    <div class="text-xs font-semibold text-sky-400">${ex.code} - ${ex.date} - ${ex.slot}</div>
-                    <div class="text-sm font-bold text-white mt-0.5">${ex.name}</div>
+                    <div class="text-xs font-semibold text-sky-400">${escHtml(ex.code)} - ${escHtml(ex.displayDate || ex.date || "TBA")} - ${escHtml(ex.slot)}</div>
+                    <div class="text-sm font-bold text-white mt-0.5">${escHtml(ex.name)}</div>
+                    ${(ex.hall || ex.seat) ? `<div class="text-[11px] text-violet-300 mt-1">${ex.hall ? "Hall: " + escHtml(ex.hall) : ""} ${ex.seat ? "Seat: " + escHtml(ex.seat) : ""}</div>` : ""}
                   </div>
                   <div class="flex items-center gap-3 shrink-0">
-                    <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 text-xs font-bold">${diff >= 0 ? diff + "d left" : "Done"}</span>
-                    <button onclick="portalData.exams.splice(${idx},1); savePortalData(); renderMainView();" class="text-xs text-red-400 font-bold">X</button>
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${badgeCls}">${badgeText}</span>
+                    ${!ex.synced ? `<button onclick="portalData.exams.splice(${ex.origIdx},1); savePortalData(); renderMainView();" class="text-xs text-red-400 font-bold">X</button>` : ""}
                   </div>
                 </div>
               `;
             }).join("")}
           </div>
-        ` : `<div class="cw-card p-8 text-center text-xs text-slate-400">No exams added yet. Tap "+ Add Exam" above.</div>`}
+        ` : `<div class="cw-card p-8 text-center text-xs text-slate-400">No exams synced yet. Tap the Live dot to pull Exam Time Table or tap "+ Add Exam".</div>`}
       `;
     }
 
@@ -1627,11 +1837,11 @@
       document.getElementById("modal-box").innerHTML = `
         <h3 class="text-base font-bold text-white mb-3">Add Exam Date</h3>
         <div class="space-y-3 text-xs mb-4">
-          <input id="ex-code" type="text" placeholder="Course Code (e.g. 21PYB101J)" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
+          <input id="ex-code" type="text" placeholder="Course Code (e.g. 26CSE1001T)" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
           <input id="ex-name" type="text" placeholder="Course Name" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
           <div class="grid grid-cols-2 gap-2">
             <input id="ex-date" type="date" class="bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
-            <input id="ex-slot" type="text" value="Forenoon 10:00-01:00" class="bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
+            <input id="ex-slot" type="text" value="FN (10:00-01:00)" class="bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
           </div>
         </div>
         <div class="flex justify-end gap-2">
@@ -1648,7 +1858,7 @@
       if (!name || !date) return showToast("Enter course name and date.", "error");
       portalData.exams.push({
         code: document.getElementById("ex-code").value.trim().toUpperCase() || "EXAM",
-        name, date, slot: document.getElementById("ex-slot").value.trim()
+        name, date, displayDate: date, slot: document.getElementById("ex-slot").value.trim(), synced: false
       });
       savePortalData();
       closeModal();

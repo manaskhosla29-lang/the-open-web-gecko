@@ -52,14 +52,15 @@ public class MainActivity extends Activity {
     private static final long RESUME_MIN_GAP_MS = 60_000L;               // 1 minute
     private static final long STEP_TIMEOUT_MS = 18_000L;                 // 18 seconds per section
 
-    private static final int[] FORM_IDS = new int[]{17, 9, 13, 10, 129, 24};
+    private static final int[] FORM_IDS = new int[]{17, 9, 13, 10, 129, 24, 126};
     private static final String[] SECTION_NAMES = new String[]{
             "Personal Details",
             "Attendance Details",
             "Internal Mark Details",
             "Timetable",
             "Academic Calendar",
-            "Provisional Results"
+            "Provisional Results",
+            "Exam Time Table"
     };
 
     private WebView uiWebView;
