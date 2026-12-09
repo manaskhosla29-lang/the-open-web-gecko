@@ -327,6 +327,7 @@
     let holidaySimMode = false;
     let selectedHolidayDates = [];
     let blurPrivateInfo = false;
+    let lastSyncDebug = "";
 
     function loadPortalData() {
       try {
@@ -428,13 +429,17 @@
       if (rawHtml && rawHtml.trim().length > 0) {
         const found = parsePortalHtmlBundle(rawHtml);
         if (found.length > 0) {
+          lastSyncDebug = "";
           const todayEntry = getTodayCalendarEntry();
           if (todayEntry && todayEntry.dayOrder) selectedDayOrder = todayEntry.dayOrder;
           renderNavigation();
           renderMainView();
           showToast("Synced: " + found.join(", "), "success");
         } else {
-          showToast("Portal responded (" + rawHtml.length + " chars) but 0 tables matched. Tap Live to retry.", "error");
+          const nativeLog = (window.AndroidBridge && window.AndroidBridge.getDebugLog) ? window.AndroidBridge.getDebugLog() : "";
+          lastSyncDebug = "Total HTML: " + rawHtml.length + " chars\n" + nativeLog;
+          renderMainView();
+          showToast("0 tables matched — see Sync Diagnostic below.", "error");
         }
       } else {
         showToast("No portal HTML captured yet. Tap Live to retry.", "error");
@@ -841,6 +846,10 @@
     function openMoreSheet() { document.getElementById("more-sheet-backdrop").classList.remove("hidden"); }
     function closeMoreSheet() { document.getElementById("more-sheet-backdrop").classList.add("hidden"); }
 
+    function escHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
     function renderEmptyState(title, desc) {
       return `
         <div class="cw-card p-8 sm:p-10 text-center max-w-xl mx-auto my-6">
@@ -850,6 +859,12 @@
           <div class="flex flex-wrap justify-center gap-2.5">
             <button onclick="handleStatusDotClick()" class="px-5 py-2.5 rounded-xl cw-grad text-xs font-semibold text-white">Open SRM Portal &amp; Sync</button>
           </div>
+          ${lastSyncDebug ? `
+            <div class="mt-6 text-left p-3.5 rounded-xl bg-[#070b17] border border-red-500/35">
+              <div class="text-[11px] font-bold text-red-300 mb-1.5">Sync Diagnostic</div>
+              <pre class="text-[10px] text-slate-300 whitespace-pre-wrap break-all max-h-64 overflow-y-auto">${escHtml(lastSyncDebug)}</pre>
+            </div>
+          ` : ""}
         </div>
       `;
     }

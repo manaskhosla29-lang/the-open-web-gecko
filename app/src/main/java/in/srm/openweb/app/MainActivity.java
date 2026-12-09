@@ -41,7 +41,6 @@ public class MainActivity extends Activity {
     private static final String PREFS_NAME = "open_web_prefs";
     private static final String CACHE_FILE = "portal_cache.html";
     private static final String EXT_URI = "resource://android/assets/srm_ext/";
-    private static final String EXT_ID = "srm-bridge@openweb.srm.in";
     private static final String NATIVE_APP = "srmBridge";
 
     private static final String LOGIN_URL =
@@ -51,9 +50,8 @@ public class MainActivity extends Activity {
 
     private static final long AUTO_SYNC_INTERVAL_MS = 10L * 60L * 1000L; // 10 minutes
     private static final long RESUME_MIN_GAP_MS = 60_000L;               // 1 minute
-    private static final long STEP_TIMEOUT_MS = 20_000L;                 // 20 seconds per section
+    private static final long STEP_TIMEOUT_MS = 18_000L;                 // 18 seconds per section
 
-    // Exact 6 sections & ready selectors from working server.py
     private static final int[] FORM_IDS = new int[]{17, 9, 13, 10, 129, 24};
     private static final String[] SECTION_NAMES = new String[]{
             "Personal Details",
@@ -62,14 +60,6 @@ public class MainActivity extends Activity {
             "Timetable",
             "Academic Calendar",
             "Provisional Results"
-    };
-    private static final String[] READY_SELECTORS = new String[]{
-            "#divMainDetails .card",
-            "#divMainDetails table",
-            "#divMainDetails table",
-            "#divMainDetails table",
-            "#divAcademicCalenderDetails .ac-tr",
-            "#divMainDetails .card"
     };
 
     private WebView uiWebView;
@@ -82,6 +72,7 @@ public class MainActivity extends Activity {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final StringBuilder htmlBundle = new StringBuilder();
+    private final StringBuilder debugLog = new StringBuilder();
 
     private volatile boolean isConnected = false;
     private volatile boolean isChecking = false;
@@ -89,6 +80,7 @@ public class MainActivity extends Activity {
     private volatile String statusText = "Checking portal...";
     private volatile String lastSyncTime = "";
     private volatile String latestHtmlBundle = "";
+    private volatile String latestDebugLog = "";
 
     private WebExtension.Port activePort = null;
     private boolean extensionReady = false;
@@ -100,9 +92,18 @@ public class MainActivity extends Activity {
     private int capturedSections = 0;
     private long lastCheckEpochMs = 0L;
 
+    private void addLog(String line) {
+        Log.d(TAG, line);
+        debugLog.append(line).append("\n");
+        if (debugLog.length() > 3500) {
+            debugLog.delete(0, debugLog.length() - 3500);
+        }
+        latestDebugLog = debugLog.toString();
+    }
+
     private final Runnable watchdogRunnable = () -> {
         if (isSyncing) {
-            // Skip stalled section and continue remaining sections if port is still alive
+            addLog("WATCHDOG step=" + syncStep + " port=" + (activePort != null));
             if (activePort != null && syncStep >= 0 && syncStep + 1 < FORM_IDS.length) {
                 syncStep++;
                 sendNavigateCommand(activePort, syncStep);
@@ -126,6 +127,7 @@ public class MainActivity extends Activity {
                 }
             }
         } else if (isChecking) {
+            addLog("WATCHDOG initial check timed out");
             isChecking = false;
             syncWanted = false;
             awaitingCapture = false;
@@ -246,6 +248,7 @@ public class MainActivity extends Activity {
 
             @Override
             public GeckoResult<String> onLoadError(GeckoSession session, String uri, WebRequestError error) {
+                addLog("LOAD_ERROR uri=" + uri + " code=" + error.code);
                 if (isChecking || isSyncing) {
                     mainHandler.removeCallbacks(watchdogRunnable);
                     isChecking = false;
@@ -266,12 +269,12 @@ public class MainActivity extends Activity {
         });
 
         portalSession.open(geckoRuntime);
-        // Keep portalSession permanently attached to geckoView
         geckoView.setSession(portalSession);
         portalSession.setActive(true);
 
+        // Always installBuiltIn so fresh assets/srm_ext/content.js is loaded immediately
         geckoRuntime.getWebExtensionController()
-                .ensureBuiltIn(EXT_URI, EXT_ID)
+                .installBuiltIn(EXT_URI)
                 .accept(
                         extension -> {
                             if (extension != null) {
@@ -280,10 +283,11 @@ public class MainActivity extends Activity {
                                         .setMessageDelegate(extension, bridgeDelegate, NATIVE_APP);
                             }
                             extensionReady = true;
+                            addLog("EXT installed OK");
                             triggerPortalCheckAndSync(false);
                         },
                         e -> {
-                            Log.e(TAG, "Failed to install SRM bridge extension", e);
+                            addLog("EXT install failed: " + e);
                             statusText = "Portal bridge error - tap dot to open portal";
                             notifyUiStatus();
                         }
@@ -301,7 +305,6 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacks(watchdogRunnable);
 
         portalStatusLabel.setText(forceLoginUrl ? "SRM Portal - Enter CAPTCHA & Login" : "Syncing SRM Portal...");
-        // Always make portalContainer VISIBLE and attach session BEFORE loading LOGIN_URL
         uiWebView.setVisibility(View.GONE);
         portalContainer.setVisibility(View.VISIBLE);
         ensureSessionAttached();
@@ -313,7 +316,6 @@ public class MainActivity extends Activity {
 
     private void showDashboardView() {
         isPortalVisible = false;
-        // Keep portalSession permanently attached; use INVISIBLE (never GONE, never releaseSession)
         portalContainer.setVisibility(View.INVISIBLE);
         uiWebView.setVisibility(View.VISIBLE);
         ensureSessionAttached();
@@ -332,6 +334,8 @@ public class MainActivity extends Activity {
         syncStep = -1;
         capturedSections = 0;
         htmlBundle.setLength(0);
+        debugLog.setLength(0);
+        addLog("CHECK start visible=" + showPortalWhileSyncing);
         statusText = showPortalWhileSyncing ? "Opening portal to sync..." : "Checking portal session...";
 
         if (showPortalWhileSyncing) {
@@ -366,10 +370,9 @@ public class MainActivity extends Activity {
             cmd.put("action", "NAVIGATE_FORM");
             cmd.put("formId", FORM_IDS[step]);
             cmd.put("step", step);
-            cmd.put("readySelector", READY_SELECTORS[step]);
             port.postMessage(cmd);
         } catch (Exception e) {
-            Log.e(TAG, "Failed sending NAVIGATE_FORM", e);
+            addLog("SEND_NAV error: " + e);
         }
     }
 
@@ -385,10 +388,9 @@ public class MainActivity extends Activity {
             JSONObject cmd = new JSONObject();
             cmd.put("action", "CAPTURE_SECTION");
             cmd.put("step", step);
-            cmd.put("readySelector", READY_SELECTORS[step]);
             port.postMessage(cmd);
         } catch (Exception e) {
-            Log.e(TAG, "Failed sending CAPTURE_SECTION", e);
+            addLog("SEND_CAP error: " + e);
         }
     }
 
@@ -397,9 +399,11 @@ public class MainActivity extends Activity {
 
         if ("PAGE_LOADED".equals(type)) {
             String state = msg.optString("state", "");
+            String url = msg.optString("url", "");
 
             if ("LOGIN".equals(state)) {
                 mainHandler.removeCallbacks(watchdogRunnable);
+                addLog("PAGE_LOADED LOGIN url=" + url);
                 isConnected = false;
                 isChecking = false;
                 isSyncing = false;
@@ -419,14 +423,18 @@ public class MainActivity extends Activity {
                 isConnected = true;
                 isChecking = false;
 
-                // Full page reload just completed for the current syncStep -> capture its #divMainDetails
                 if (isSyncing && awaitingCapture && syncStep >= 0 && syncStep < FORM_IDS.length) {
+                    addLog("RELOADED for step=" + syncStep + " url=" + url);
                     sendCaptureCommand(port, syncStep);
                     return;
                 }
 
-                // Fresh login or check succeeded -> show portal visibly and start 6-section loop from step 0
                 if (syncWanted && !isSyncing) {
+                    debugLog.setLength(0);
+                    addLog("PORTAL url=" + url + " hasMain=" + msg.optBoolean("hasMain") + " links=" + msg.optInt("linkCount"));
+                    String fnSrc = msg.optString("fnSrc", "");
+                    if (!fnSrc.isEmpty()) addLog("fn=" + fnSrc);
+
                     isSyncing = true;
                     syncStep = 0;
                     capturedSections = 0;
@@ -457,6 +465,13 @@ public class MainActivity extends Activity {
             awaitingCapture = false;
 
             String sectionHtml = msg.optString("html", "");
+            String note = msg.optString("note", "");
+            String preview = msg.optString("preview", "");
+            addLog("S" + step + "(" + FORM_IDS[step] + "): chars=" + sectionHtml.length() + " " + note);
+            if (!msg.optBoolean("matched", false) && !preview.isEmpty()) {
+                addLog("  txt=" + preview);
+            }
+
             if (!sectionHtml.trim().isEmpty()) {
                 htmlBundle.append("\n").append(sectionHtml);
                 capturedSections++;
@@ -622,6 +637,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getDebugLog() {
+            return latestDebugLog != null ? latestDebugLog : "";
+        }
+
+        @JavascriptInterface
         public void logout() {
             runOnUiThread(() -> {
                 mainHandler.removeCallbacks(watchdogRunnable);
@@ -634,6 +654,8 @@ public class MainActivity extends Activity {
                 capturedSections = 0;
                 latestHtmlBundle = "";
                 lastSyncTime = "";
+                debugLog.setLength(0);
+                latestDebugLog = "";
                 statusText = "Logged out - tap red dot to sign in";
 
                 prefs.edit().clear().apply();
