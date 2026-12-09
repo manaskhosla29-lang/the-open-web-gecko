@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
 
     private static final long AUTO_SYNC_INTERVAL_MS = 10L * 60L * 1000L; // 10 minutes
     private static final long RESUME_MIN_GAP_MS = 60_000L;               // 1 minute
-    private static final long STEP_TIMEOUT_MS = 18_000L;                 // 18 seconds
+    private static final long STEP_TIMEOUT_MS = 15_000L;                 // 15 seconds
 
     private static final int[] FORM_IDS = new int[]{17, 9, 13, 10, 129, 24};
     private static final String[] SECTION_NAMES = new String[]{
@@ -97,15 +97,29 @@ public class MainActivity extends Activity {
     private long lastCheckEpochMs = 0L;
 
     private final Runnable watchdogRunnable = () -> {
-        if (isSyncing && htmlBundle.length() > 100) {
-            finishSync();
-        } else if (isChecking || isSyncing) {
+        if (isSyncing) {
+            if (htmlBundle.length() > 100) {
+                finishSync();
+            } else {
+                String stuckOn = (syncStep >= 0 && syncStep < SECTION_NAMES.length)
+                        ? SECTION_NAMES[syncStep] : "portal";
+                isSyncing = false;
+                isChecking = false;
+                syncWanted = false;
+                syncStep = -1;
+                statusText = "Sync timed out on " + stuckOn + " - tap dot to retry";
+                if (isPortalVisible) {
+                    showDashboardView();
+                }
+                notifyUiStatus();
+                notifyUiToast(statusText, "error");
+            }
+        } else if (isChecking) {
             isChecking = false;
-            isSyncing = false;
             syncWanted = false;
             syncStep = -1;
             isConnected = false;
-            statusText = "Portal check timed out - tap dot to sign in";
+            statusText = "Portal check timed out - tap red dot to sign in";
             notifyUiStatus();
         }
     };
@@ -149,7 +163,7 @@ public class MainActivity extends Activity {
         Button backBtn = findViewById(R.id.portal_back_btn);
 
         reloadBtn.setOnClickListener(v -> {
-            if (portalSession != null) {
+            if (portalSession != null && !isSyncing) {
                 portalStatusLabel.setText("Reloading SRM Portal...");
                 portalSession.loadUri(LOGIN_URL);
             }
@@ -160,7 +174,6 @@ public class MainActivity extends Activity {
         setupUiWebView();
         setupGeckoPortal();
 
-        // Schedule 10-minute automatic portal check & sync
         mainHandler.postDelayed(periodicSyncRunnable, AUTO_SYNC_INTERVAL_MS);
     }
 
@@ -196,10 +209,10 @@ public class MainActivity extends Activity {
 
             @Override
             public GeckoResult<String> onLoadError(GeckoSession session, String uri, WebRequestError error) {
-                if (isChecking || isSyncing) {
+                // Only fail the initial background check; ignore transient navigation errors mid-sync
+                if (isChecking && !isSyncing) {
                     mainHandler.removeCallbacks(watchdogRunnable);
                     isChecking = false;
-                    isSyncing = false;
                     syncWanted = false;
                     syncStep = -1;
                     isConnected = false;
@@ -260,14 +273,17 @@ public class MainActivity extends Activity {
 
     private void showDashboardView() {
         isPortalVisible = false;
+        portalContainer.setVisibility(View.GONE);
+        uiWebView.setVisibility(View.VISIBLE);
         if (geckoView.getSession() != null) {
             geckoView.releaseSession();
         }
-        portalContainer.setVisibility(View.GONE);
-        uiWebView.setVisibility(View.VISIBLE);
-        if (portalSession != null) {
-            portalSession.setActive(true);
-        }
+        // Re-activate headless session on next tick after releaseSession completes
+        mainHandler.post(() -> {
+            if (portalSession != null && !isDestroyed()) {
+                portalSession.setActive(true);
+            }
+        });
         notifyUiStatus();
     }
 
@@ -329,17 +345,20 @@ public class MainActivity extends Activity {
             if ("LOGGED_IN".equals(type)) {
                 isConnected = true;
                 isChecking = false;
-
-                // User just completed login on the visible portal screen -> return to dashboard & start syncing
-                if (isPortalVisible && syncWanted && syncStep == -1) {
-                    showDashboardView();
-                }
+                String incomingHtml = msg.optString("html", "");
 
                 if (syncWanted && syncStep == -1) {
+                    // Stay on visible GeckoView until all 6 tabs finish so GeckoView never stalls
                     isSyncing = true;
                     syncStep = 0;
                     htmlBundle.setLength(0);
+                    if (!incomingHtml.isEmpty()) {
+                        htmlBundle.append("\n").append(incomingHtml);
+                    }
                     statusText = "Syncing " + SECTION_NAMES[0] + " (1/" + FORM_IDS.length + ")...";
+                    if (isPortalVisible) {
+                        portalStatusLabel.setText(statusText);
+                    }
                     notifyUiStatus();
                     resetWatchdog();
 
@@ -350,13 +369,15 @@ public class MainActivity extends Activity {
                 }
 
                 if (isSyncing && syncStep >= 0 && syncStep < FORM_IDS.length) {
-                    String sectionHtml = msg.optString("html", "");
-                    if (!sectionHtml.isEmpty()) {
-                        htmlBundle.append("\n").append(sectionHtml);
+                    if (!incomingHtml.isEmpty()) {
+                        htmlBundle.append("\n").append(incomingHtml);
                     }
                     syncStep++;
                     if (syncStep < FORM_IDS.length) {
                         statusText = "Syncing " + SECTION_NAMES[syncStep] + " (" + (syncStep + 1) + "/" + FORM_IDS.length + ")...";
+                        if (isPortalVisible) {
+                            portalStatusLabel.setText(statusText);
+                        }
                         notifyUiStatus();
                         resetWatchdog();
 
@@ -399,6 +420,10 @@ public class MainActivity extends Activity {
             prefs.edit().putString("last_sync_time", lastSyncTime).apply();
         }
         statusText = "Synced " + lastSyncTime;
+
+        if (isPortalVisible) {
+            showDashboardView();
+        }
         notifyUiSyncComplete();
     }
 
@@ -418,6 +443,17 @@ public class MainActivity extends Activity {
             if (uiWebView != null) {
                 uiWebView.evaluateJavascript(
                         "if(window.onNativeSyncComplete){window.onNativeSyncComplete();}",
+                        null
+                );
+            }
+        });
+    }
+
+    private void notifyUiToast(String msg, String type) {
+        runOnUiThread(() -> {
+            if (uiWebView != null) {
+                uiWebView.evaluateJavascript(
+                        "if(typeof showToast==='function'){showToast(" + JSONObject.quote(msg) + "," + JSONObject.quote(type) + ");}",
                         null
                 );
             }
@@ -463,7 +499,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (isPortalVisible) {
-            if (canPortalGoBack && portalSession != null) {
+            if (canPortalGoBack && portalSession != null && !isSyncing) {
                 portalSession.goBack();
             } else {
                 showDashboardView();
