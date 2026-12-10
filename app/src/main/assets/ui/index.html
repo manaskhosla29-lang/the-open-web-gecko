@@ -109,10 +109,10 @@
     }
 
     @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(8px); }
+      from { opacity: 0; transform: translateY(12px); }
       to { opacity: 1; transform: translateY(0); }
     }
-    .animate-view { animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .animate-view { animation: fadeSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
     @keyframes slowSpin {
       from { transform: rotate(0deg); }
@@ -214,10 +214,6 @@
             <span id="portal-status-dot" class="w-2.5 h-2.5 rounded-full bg-[#ff5252] shadow-[0_0_8px_#ff5252] shrink-0"></span>
             <span id="portal-status-text" class="text-xs font-semibold text-slate-200 whitespace-nowrap">Portal Off</span>
           </button>
-
-          <button onclick="logoutSession()" class="px-2.5 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-medium text-red-300 transition" title="Logout & Clear Data">
-            Logout
-          </button>
         </div>
       </header>
 
@@ -251,6 +247,11 @@
         <button onclick="closeMoreSheet(); openPortalDirect();" class="w-full p-3 rounded-2xl bg-[#0c1426] border border-blue-500/20 text-xs font-semibold text-sky-300">Open SRM Portal</button>
       </div>
     </div>
+  </div>
+
+  <!-- SLIDE-UP DAY PLANNER BOTTOM SHEET -->
+  <div id="day-plan-sheet-backdrop" class="hidden fixed inset-0 z-[55] bg-black/75 backdrop-blur-sm flex items-end justify-center p-0 sm:p-4" onclick="if(event.target===this) closeDayPlanSheet()">
+    <div id="day-plan-sheet-box" class="w-full max-w-lg bg-[#080f20] border-t sm:border border-blue-500/30 rounded-t-3xl sm:rounded-3xl p-5 pb-8 animate-view max-h-[85vh] overflow-y-auto shadow-2xl"></div>
   </div>
 
   <!-- GENERIC MODAL -->
@@ -294,6 +295,7 @@
       cgpa: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="15.01"/></svg>`,
       results: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`,
       profile: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+      settings: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
       more: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>`
     };
 
@@ -328,6 +330,7 @@
     let selectedHolidayDates = [];
     let blurPrivateInfo = false;
     let lastSyncDebug = "";
+    let activePlanDate = "";
 
     function loadPortalData() {
       try {
@@ -375,7 +378,7 @@
         dot.className = "w-2.5 h-2.5 rounded-full bg-[#ffb300] shadow-[0_0_8px_#ffb300] dot-pulse shrink-0";
         text.textContent = nativeStatus.syncing ? "Syncing" : "Checking";
         banner.classList.remove("hidden");
-        bannerText.textContent = nativeStatus.statusText || "Syncing SRM Portal...";
+        bannerText.textContent = nativeStatus.statusText || "Syncing SRM Portal in background...";
       } else if (nativeStatus.connected) {
         dot.className = "w-2.5 h-2.5 rounded-full bg-[#00e676] shadow-[0_0_8px_#00e676] shrink-0";
         text.textContent = "Live";
@@ -410,7 +413,7 @@
       if (!nativeStatus.connected) {
         window.AndroidBridge.openPortalLogin();
       } else {
-        showToast("Syncing all 7 portal tabs...", "info");
+        showToast("Syncing all 7 portal tabs in background...", "info");
         window.AndroidBridge.syncNow();
       }
     }
@@ -451,9 +454,10 @@
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
       portalData = createEmptyState();
       if (window.AndroidBridge) window.AndroidBridge.logout();
+      currentTab = "dashboard";
       renderNavigation();
       renderMainView();
-      showToast("Logged out & cleared portal cookies.", "info");
+      showToast("Logged out & cleared portal data.", "info");
     }
 
     function cleanText(el) {
@@ -813,12 +817,34 @@
       const effPct = pctOnly
         ? (course.totalPct || rawPct)
         : (useOdmlPct ? Math.min(100, rawPct + (course.odmlPct || 0)) : rawPct);
-      let margin = 0, need = 0;
+
+      let signedMargin = 0;
+      let isEstimated = false;
       if (!pctOnly) {
-        if (rawPct >= 75) margin = Math.floor((att - 0.75 * max) / 0.75);
-        else need = Math.ceil((0.75 * max - att) / 0.25);
+        if (rawPct >= 75) {
+          signedMargin = Math.floor((att - 0.75 * max) / 0.75);
+        } else {
+          signedMargin = -Math.ceil((0.75 * max - att) / 0.25);
+        }
+      } else {
+        // Estimate semester hours from Timetable credits (1 credit ~ 15 hrs) so +/- margin always renders
+        isEstimated = true;
+        const estMax = Math.max(15, Math.round(getCourseCredit(course.code) * 15));
+        const estAtt = Math.round((effPct / 100) * estMax);
+        if (effPct >= 75) {
+          signedMargin = Math.floor((estAtt - 0.75 * estMax) / 0.75);
+        } else {
+          signedMargin = -Math.ceil((0.75 * estMax - estAtt) / 0.25);
+        }
       }
-      return { att, abs, max, pctOnly, rawPct, effPct, margin, need, safe: effPct >= 75 };
+
+      return {
+        att, abs, max, pctOnly, isEstimated, rawPct, effPct,
+        signedMargin,
+        margin: signedMargin >= 0 ? signedMargin : 0,
+        need: signedMargin < 0 ? Math.abs(signedMargin) : 0,
+        safe: effPct >= 75
+      };
     }
 
     function calcOverallAttendance() {
@@ -894,7 +920,8 @@
       { id: "faculty", label: "Faculty Finder", icon: "faculty" },
       { id: "cgpa", label: "CGPA & Targets", icon: "cgpa" },
       { id: "results", label: "Results", icon: "results" },
-      { id: "profile", label: "Profile", icon: "profile" }
+      { id: "profile", label: "Profile", icon: "profile" },
+      { id: "settings", label: "Settings", icon: "settings" }
     ];
 
     function navigate(tabId) {
@@ -917,7 +944,7 @@
         dashboard: "Dashboard", attendance: "Attendance", marks: "Marks & SGPA",
         timetable: "Timetable", planner: "Academic Planner", exams: "Exam Schedule",
         faculty: "Faculty & Room Finder", cgpa: "CGPA Calculator", results: "Provisional Results",
-        profile: "Student Profile"
+        profile: "Student Profile", settings: "Settings"
       };
       document.getElementById("topbar-view-title").textContent = titleMap[currentTab] || "Dashboard";
       renderPortalStatusDot();
@@ -998,6 +1025,7 @@
         case "cgpa": html = renderCGPA(); break;
         case "results": html = renderResults(); break;
         case "profile": html = renderProfile(); break;
+        case "settings": html = renderSettings(); break;
         default: html = renderDashboard();
       }
       root.innerHTML = `<div class="animate-view">${html}</div>`;
@@ -1162,7 +1190,7 @@
             <button onclick="useOdmlPct=!useOdmlPct; renderMainView();" class="px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${
               useOdmlPct ? "cw-grad border-transparent text-white" : "bg-[#0c1426] border-blue-500/20 text-sky-300"
             }">${useOdmlPct ? "Mode: Total % (incl. OD/ML)" : "Mode: Raw Attendance %"}</button>
-          ` : `<span class="px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/25 text-xs font-semibold text-sky-300">Final Portal Summary</span>`}
+          ` : `<span class="px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/25 text-xs font-semibold text-sky-300">Final Summary · Est. Margin</span>`}
         </div>
 
         <div class="cw-card p-5 grid grid-cols-3 text-center mb-6">
@@ -1184,6 +1212,9 @@
           ${portalData.attendance.courses.map(c => {
             const m = calcAttendanceMetrics(c);
             const credits = getCourseCredit(c.code);
+            const marginDisplay = m.signedMargin > 0 ? ("+" + m.signedMargin) : String(m.signedMargin);
+            const marginColor = m.signedMargin >= 0 ? "text-[#00e676]" : "text-[#ff5252]";
+            const marginLabel = m.isEstimated ? "Est. Margin" : (m.signedMargin >= 0 ? "Margin" : "Deficit");
             return `
               <div class="cw-card cw-card-hover p-5 flex flex-col justify-between gap-4">
                 <div class="flex items-start justify-between gap-3">
@@ -1192,13 +1223,8 @@
                     <div class="text-xs text-slate-400 font-medium mt-1">${c.code} - ${credits} credits ${c.odmlPct > 0 ? `- <span class="text-sky-400 font-semibold">OD/ML +${c.odmlPct}%</span>` : ""}</div>
                   </div>
                   <div class="text-right shrink-0">
-                    ${m.pctOnly ? `
-                      <div class="text-lg font-extrabold leading-none ${m.safe ? "text-[#00e676]" : "text-[#ff5252]"}">${m.safe ? "Safe" : "Low"}</div>
-                      <div class="text-[11px] font-semibold mt-1 text-slate-400">${m.safe ? "75%+ Met" : "Below 75%"}</div>
-                    ` : `
-                      <div class="text-2xl font-extrabold leading-none ${m.rawPct >= 75 ? "text-[#00e676]" : "text-[#ff5252]"}">${m.rawPct >= 75 ? m.margin : m.need}</div>
-                      <div class="text-[11px] font-semibold mt-1 ${m.rawPct >= 75 ? "text-[#00e676]" : "text-[#ff5252]"}">${m.rawPct >= 75 ? "Margin" : "Need"}</div>
-                    `}
+                    <div class="text-2xl font-extrabold leading-none ${marginColor}">${marginDisplay}</div>
+                    <div class="text-[11px] font-semibold mt-1 ${marginColor}">${marginLabel}</div>
                   </div>
                 </div>
                 <div>
@@ -1518,7 +1544,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
             <h1 class="text-2xl font-bold text-white">Academic Planner</h1>
-            <p class="text-xs text-slate-400 mt-0.5">${portalData.calendar.summary.working} Working - ${portalData.calendar.summary.holidays} Holidays - Tap a day for reminders</p>
+            <p class="text-xs text-slate-400 mt-0.5">${portalData.calendar.summary.working} Working - ${portalData.calendar.summary.holidays} Holidays - Tap any day or holiday to plan it</p>
           </div>
           <button onclick="holidaySimMode=!holidaySimMode; if(!holidaySimMode) selectedHolidayDates=[]; renderMainView();"
             class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
@@ -1549,7 +1575,7 @@
                     <span class="text-[10px] font-bold uppercase">${d.day.slice(0, 3)}</span>
                     <span class="text-base font-extrabold">${d.date.slice(0, 2)}</span>
                   </div>
-                  <div onclick="${holidaySimMode && !isHol ? `toggleHolidayDate('${d.date}')` : `openReminderModal('${d.date}')`}"
+                  <div onclick="${holidaySimMode && !isHol ? `toggleHolidayDate('${d.date}')` : `openDayPlanSheet('${d.date}')`}"
                     class="flex-1 cw-card cw-card-hover p-3.5 cursor-pointer flex items-center justify-between gap-3 ${isPicked ? "border-amber-400/70 bg-amber-500/10" : ""}">
                     <div class="min-w-0 flex-1">
                       <div class="text-xs sm:text-sm font-semibold text-white">${d.remarks && d.remarks !== "-" ? d.remarks : (isHol ? d.status : "Regular Classes")}</div>
@@ -1557,7 +1583,7 @@
                         ${isToday ? `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">Today</span>` : ""}
                         ${isHol ? `<span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">Holiday</span>` : ""}
                         ${isPicked ? `<span class="px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 text-[10px] font-bold">Selected Leave</span>` : ""}
-                        ${rems.map(r => `<span class="px-2 py-0.5 rounded bg-violet-500/25 text-violet-200 text-[10px] font-semibold">${r.type}: ${r.text}</span>`).join("")}
+                        ${rems.map(r => `<span class="px-2 py-0.5 rounded ${r.done ? "bg-emerald-500/20 text-emerald-300 line-through" : "bg-violet-500/25 text-violet-200"} text-[10px] font-semibold">${escHtml(r.type)}: ${escHtml(r.text)}</span>`).join("")}
                       </div>
                     </div>
                     <span class="px-2.5 py-1 rounded-lg bg-[#070b17] border border-blue-500/20 text-xs font-semibold text-slate-300 shrink-0">
@@ -1595,6 +1621,119 @@
     function toggleHolidayDate(dateStr) {
       if (selectedHolidayDates.includes(dateStr)) selectedHolidayDates = selectedHolidayDates.filter(x => x !== dateStr);
       else selectedHolidayDates.push(dateStr);
+      renderMainView();
+    }
+
+    /* -----------------------------------------------------------
+       SLIDE-UP DAY PLANNER BOTTOM SHEET (PERSISTENT IN LOCALSTORAGE)
+       ----------------------------------------------------------- */
+    function openDayPlanSheet(dateStr) {
+      activePlanDate = dateStr;
+      renderDayPlanSheet();
+      document.getElementById("day-plan-sheet-backdrop").classList.remove("hidden");
+      setTimeout(() => {
+        const inp = document.getElementById("day-plan-input");
+        if (inp) inp.focus();
+      }, 150);
+    }
+
+    function closeDayPlanSheet() {
+      document.getElementById("day-plan-sheet-backdrop").classList.add("hidden");
+      activePlanDate = "";
+    }
+
+    function renderDayPlanSheet() {
+      if (!activePlanDate) return;
+      const entry = portalData.calendar.days.find(d => d.date === activePlanDate);
+      const isHol = entry ? !entry.status.toLowerCase().includes("working") : false;
+      const list = portalData.reminders[activePlanDate] || [];
+
+      document.getElementById("day-plan-sheet-box").innerHTML = `
+        <div class="w-10 h-1 bg-slate-600/60 rounded-full mx-auto mb-4"></div>
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-base font-bold text-white">${escHtml(activePlanDate)}</span>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isHol ? "bg-indigo-500/25 text-indigo-300" : "bg-sky-500/20 text-sky-300"}">
+                ${entry ? escHtml(isHol ? "Holiday" : ("Working · DO " + (entry.dayOrder || "-"))) : "Day Plan"}
+              </span>
+            </div>
+            <div class="text-xs text-slate-400 mt-0.5">
+              ${entry ? escHtml(entry.day + (entry.remarks && entry.remarks !== "-" ? " — " + entry.remarks : "")) : "Saved permanently on this device"}
+            </div>
+          </div>
+          <button onclick="closeDayPlanSheet()" class="text-xs text-sky-400 font-semibold px-2 py-1">Done</button>
+        </div>
+
+        <div class="space-y-2 mb-4 max-h-52 overflow-y-auto">
+          ${list.length ? list.map((item, idx) => `
+            <div class="p-3 rounded-2xl bg-[#0c1426] border border-blue-500/20 flex items-center justify-between gap-3">
+              <button onclick="toggleDayPlanDone('${activePlanDate}', ${idx})" class="flex items-center gap-2.5 min-w-0 flex-1 text-left">
+                <span class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 text-[10px] font-bold ${
+                  item.done ? "bg-emerald-500/30 border-emerald-400 text-emerald-300" : "border-slate-500 text-transparent"
+                }">✓</span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold ${item.done ? "line-through text-slate-500" : "text-white"} break-words">${escHtml(item.text)}</div>
+                  <div class="text-[10px] text-violet-300 mt-0.5">${escHtml(item.type)}</div>
+                </div>
+              </button>
+              <button onclick="deleteDayPlan('${activePlanDate}', ${idx})" class="text-xs text-red-400 hover:text-red-300 font-bold px-2 py-1 shrink-0">X</button>
+            </div>
+          `).join("") : `<div class="p-4 rounded-2xl bg-[#0c1426]/60 border border-dashed border-blue-500/20 text-xs text-slate-400 text-center">No plans written for this day yet. Add your plan below.</div>`}
+        </div>
+
+        <div class="space-y-2.5 pt-3 border-t border-blue-500/15">
+          <div class="flex gap-2">
+            <select id="day-plan-type" class="bg-[#0c1426] border border-blue-500/25 rounded-xl px-3 py-2.5 text-xs text-sky-300 font-semibold outline-none">
+              <option ${isHol ? "selected" : ""}>Holiday Plan</option>
+              <option>Study</option>
+              <option>Cycle Test</option>
+              <option>Assignment</option>
+              <option>Note</option>
+            </select>
+            <input id="day-plan-input" type="text" placeholder="What do you want to do on this day?"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveDayPlan(); }"
+              class="flex-1 min-w-0 bg-[#0c1426] border border-blue-500/25 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none" />
+          </div>
+          <button onclick="saveDayPlan()" class="w-full py-2.5 rounded-xl cw-grad text-xs font-bold text-white shadow-lg shadow-indigo-500/20 active:scale-[0.99] transition">
+            Save Plan
+          </button>
+        </div>
+      `;
+    }
+
+    function saveDayPlan() {
+      const inp = document.getElementById("day-plan-input");
+      const typeEl = document.getElementById("day-plan-type");
+      const text = inp ? inp.value.trim() : "";
+      if (!text || !activePlanDate) return;
+      if (!portalData.reminders[activePlanDate]) portalData.reminders[activePlanDate] = [];
+      portalData.reminders[activePlanDate].push({
+        id: Date.now(),
+        type: typeEl ? typeEl.value : "Holiday Plan",
+        text,
+        done: false
+      });
+      savePortalData();
+      renderDayPlanSheet();
+      renderMainView();
+      showToast("Plan saved for " + activePlanDate, "success");
+    }
+
+    function toggleDayPlanDone(dateStr, idx) {
+      if (!portalData.reminders[dateStr] || !portalData.reminders[dateStr][idx]) return;
+      portalData.reminders[dateStr][idx].done = !portalData.reminders[dateStr][idx].done;
+      savePortalData();
+      renderDayPlanSheet();
+      renderMainView();
+    }
+
+    function deleteDayPlan(dateStr, idx) {
+      if (!portalData.reminders[dateStr]) return;
+      portalData.reminders[dateStr].splice(idx, 1);
+      if (portalData.reminders[dateStr].length === 0) delete portalData.reminders[dateStr];
+      savePortalData();
+      renderDayPlanSheet();
       renderMainView();
     }
 
@@ -1784,6 +1923,99 @@
       `;
     }
 
+    /* -----------------------------------------------------------
+       SETTINGS VIEW (AUTO-FILL CREDENTIALS & LOGOUT)
+       ----------------------------------------------------------- */
+    function renderSettings() {
+      const savedNetId = (window.AndroidBridge && window.AndroidBridge.getSavedNetId) ? window.AndroidBridge.getSavedNetId() : "";
+      return `
+        <div class="max-w-xl mx-auto space-y-5">
+          <div>
+            <h1 class="text-2xl font-bold text-white">Settings</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Manage portal auto-fill and session storage on this device</p>
+          </div>
+
+          <div class="cw-card p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-white">Auto-Fill Portal Login</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Automatically fills your NetID and password on the SRM login screen so you only enter the CAPTCHA.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 ${
+                savedNetId ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : "bg-slate-800 text-slate-400"
+              }">${savedNetId ? "Saved (" + escHtml(savedNetId) + ")" : "Not Set"}</span>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">SRM NetID (without @srmist.edu.in)</label>
+                <input id="settings-netid" type="text" value="${escHtml(savedNetId)}" placeholder="e.g. mk3277"
+                  class="w-full bg-[#070b17] border border-blue-500/25 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Portal Password</label>
+                <input id="settings-pass" type="password" placeholder="Enter your SRM portal password"
+                  class="w-full bg-[#070b17] border border-blue-500/25 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button onclick="clearAutoFillFromSettings()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">
+                Clear Saved
+              </button>
+              <button onclick="saveAutoFillFromSettings()" class="px-4 py-2 rounded-xl cw-grad text-xs font-bold text-white shadow-md shadow-indigo-500/20 transition">
+                Save Auto-Fill
+              </button>
+            </div>
+          </div>
+
+          <div class="cw-card p-5 border-red-500/25 space-y-3">
+            <div>
+              <h3 class="text-base font-bold text-red-300">Logout &amp; Clear Data</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Clears SRM portal cookies, saved auto-fill credentials, cached portal tables, and local planner notes.</p>
+            </div>
+            <button onclick="confirmLogoutModal()" class="w-full py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/35 text-xs font-bold text-red-300 transition">
+              Logout
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveAutoFillFromSettings() {
+      const u = (document.getElementById("settings-netid")?.value || "").trim();
+      const p = document.getElementById("settings-pass")?.value || "";
+      if (!u || !p) {
+        showToast("Enter both NetID and password to save auto-fill.", "error");
+        return;
+      }
+      if (window.AndroidBridge && window.AndroidBridge.saveCredentials) {
+        window.AndroidBridge.saveCredentials(u, p);
+      }
+      renderMainView();
+      showToast("Auto-fill credentials saved locally.", "success");
+    }
+
+    function clearAutoFillFromSettings() {
+      if (window.AndroidBridge && window.AndroidBridge.saveCredentials) {
+        window.AndroidBridge.saveCredentials("", "");
+      }
+      renderMainView();
+      showToast("Cleared saved auto-fill credentials.", "info");
+    }
+
+    function confirmLogoutModal() {
+      document.getElementById("modal-box").innerHTML = `
+        <h3 class="text-base font-bold text-white mb-2">Logout of The Open Web?</h3>
+        <p class="text-xs text-slate-400 mb-5">This signs you out of the SRM portal and clears saved credentials, cached tables, and planner notes on this phone.</p>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300">Cancel</button>
+          <button onclick="closeModal(); logoutSession();" class="px-4 py-2 rounded-xl bg-red-500/25 border border-red-500/40 text-xs font-bold text-red-200">Yes, Logout</button>
+        </div>
+      `;
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+    }
+
     function openSGPAInfoModal() {
       document.getElementById("modal-box").innerHTML = `
         <div class="flex items-center justify-between mb-4">
@@ -1804,33 +2036,6 @@
         </div>
       `;
       document.getElementById("modal-backdrop").classList.remove("hidden");
-    }
-
-    function openReminderModal(dateStr) {
-      document.getElementById("modal-box").innerHTML = `
-        <h3 class="text-base font-bold text-white mb-3">Add Reminder - ${dateStr}</h3>
-        <div class="space-y-3 text-xs mb-4">
-          <select id="rem-type" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white">
-            <option>Cycle Test</option><option>Assignment</option><option>Note</option>
-          </select>
-          <input id="rem-text" type="text" placeholder="e.g., CT-2 Unit 3" class="w-full bg-[#070b17] border border-blue-500/20 rounded-xl px-3 py-2.5 text-white" />
-        </div>
-        <div class="flex justify-end gap-2">
-          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Cancel</button>
-          <button onclick="saveReminder('${dateStr}')" class="px-4 py-2 rounded-xl cw-grad text-xs font-semibold text-white">Save</button>
-        </div>
-      `;
-      document.getElementById("modal-backdrop").classList.remove("hidden");
-    }
-
-    function saveReminder(dateStr) {
-      const text = document.getElementById("rem-text").value.trim();
-      if (!text) return;
-      if (!portalData.reminders[dateStr]) portalData.reminders[dateStr] = [];
-      portalData.reminders[dateStr].push({ id: Date.now(), type: document.getElementById("rem-type").value, text });
-      savePortalData();
-      closeModal();
-      renderMainView();
     }
 
     function openAddExamModal() {

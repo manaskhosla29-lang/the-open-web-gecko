@@ -21,6 +21,7 @@ import android.widget.TextView;
 import org.json.JSONObject;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
+import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.StorageController;
@@ -45,8 +46,8 @@ public class MainActivity extends Activity {
 
     private static final String LOGIN_URL =
             "https://sp.srmist.edu.in/srmiststudentportal/students/loginManager/youLogin.jsp";
-    private static final String HOME_URL =
-            "https://sp.srmist.edu.in/srmiststudentportal/students/template/HRDSystem.jsp";
+    private static final String KEEP_ALIVE_URL =
+            "https://sp.srmist.edu.in/srmiststudentportal/students/loginManager/UserHomePage.jsp";
 
     private static final long AUTO_SYNC_INTERVAL_MS = 10L * 60L * 1000L; // 10 minutes
     private static final long RESUME_MIN_GAP_MS = 60_000L;               // 1 minute
@@ -62,6 +63,8 @@ public class MainActivity extends Activity {
             "Provisional Results",
             "Exam Time Table"
     };
+
+    private static GeckoRuntime sGeckoRuntime = null;
 
     private WebView uiWebView;
     private LinearLayout portalContainer;
@@ -239,7 +242,18 @@ public class MainActivity extends Activity {
     }
 
     private void setupGeckoPortal() {
-        geckoRuntime = GeckoRuntime.getDefault(this);
+        if (sGeckoRuntime == null) {
+            File profileDir = new File(getFilesDir(), "gecko_profile");
+            if (!profileDir.exists()) {
+                profileDir.mkdirs();
+            }
+            GeckoRuntimeSettings runtimeSettings = new GeckoRuntimeSettings.Builder()
+                    .arguments(new String[]{"--profile", profileDir.getAbsolutePath()})
+                    .build();
+            sGeckoRuntime = GeckoRuntime.create(getApplicationContext(), runtimeSettings);
+        }
+        geckoRuntime = sGeckoRuntime;
+
         portalSession = new GeckoSession();
         portalSession.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
             @Override
@@ -270,10 +284,10 @@ public class MainActivity extends Activity {
         });
 
         portalSession.open(geckoRuntime);
+        // Keep portalSession permanently attached to geckoView (never releaseSession during runtime)
         geckoView.setSession(portalSession);
         portalSession.setActive(true);
 
-        // Always installBuiltIn so fresh assets/srm_ext/content.js is loaded immediately
         geckoRuntime.getWebExtensionController()
                 .installBuiltIn(EXT_URI)
                 .accept(
@@ -295,9 +309,9 @@ public class MainActivity extends Activity {
                 );
     }
 
-    private void showPortalView(boolean forceLoginUrl) {
+    private void showPortalView(boolean forceLoginUrl, boolean autoSyncAfterLogin) {
         isPortalVisible = true;
-        syncWanted = true;
+        syncWanted = autoSyncAfterLogin;
         syncStep = -1;
         awaitingCapture = false;
         isSyncing = false;
@@ -305,7 +319,8 @@ public class MainActivity extends Activity {
         capturedSections = 0;
         mainHandler.removeCallbacks(watchdogRunnable);
 
-        portalStatusLabel.setText(forceLoginUrl ? "SRM Portal - Enter CAPTCHA & Login" : "Syncing SRM Portal...");
+        portalStatusLabel.setText(forceLoginUrl ? "SRM Portal - Enter CAPTCHA & Login" : "SRM Student Portal");
+        // Always make portalContainer VISIBLE and attach session BEFORE loadUri(LOGIN_URL)
         uiWebView.setVisibility(View.GONE);
         portalContainer.setVisibility(View.VISIBLE);
         ensureSessionAttached();
@@ -317,15 +332,16 @@ public class MainActivity extends Activity {
 
     private void showDashboardView() {
         isPortalVisible = false;
+        // Keep portalSession permanently attached; use INVISIBLE so GeckoView keeps compositing during background sync
         portalContainer.setVisibility(View.INVISIBLE);
         uiWebView.setVisibility(View.VISIBLE);
         ensureSessionAttached();
         notifyUiStatus();
     }
 
-    private void triggerPortalCheckAndSync(boolean showPortalWhileSyncing) {
+    private void triggerPortalCheckAndSync(boolean manual) {
         if (!extensionReady || portalSession == null) return;
-        if (isPortalVisible && !showPortalWhileSyncing) return;
+        if (isPortalVisible) return;
 
         lastCheckEpochMs = System.currentTimeMillis();
         isChecking = true;
@@ -336,20 +352,13 @@ public class MainActivity extends Activity {
         capturedSections = 0;
         htmlBundle.setLength(0);
         debugLog.setLength(0);
-        addLog("CHECK start visible=" + showPortalWhileSyncing);
-        statusText = showPortalWhileSyncing ? "Opening portal to sync..." : "Checking portal session...";
-
-        if (showPortalWhileSyncing) {
-            isPortalVisible = true;
-            portalStatusLabel.setText(statusText);
-            uiWebView.setVisibility(View.GONE);
-            portalContainer.setVisibility(View.VISIBLE);
-        }
+        addLog("CHECK start manual=" + manual);
+        statusText = manual ? "Syncing portal in background..." : "Checking portal session...";
         notifyUiStatus();
 
         resetWatchdog();
         ensureSessionAttached();
-        portalSession.loadUri(HOME_URL);
+        portalSession.loadUri(KEEP_ALIVE_URL);
     }
 
     private void resetWatchdog() {
@@ -395,6 +404,21 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void sendAutofillIfSaved(WebExtension.Port port) {
+        String savedUser = prefs.getString("saved_user", "");
+        String savedPass = prefs.getString("saved_pass", "");
+        if (savedUser.isEmpty() && savedPass.isEmpty()) return;
+        try {
+            JSONObject cmd = new JSONObject();
+            cmd.put("action", "AUTOFILL");
+            cmd.put("username", savedUser);
+            cmd.put("password", savedPass);
+            port.postMessage(cmd);
+        } catch (Exception e) {
+            addLog("AUTOFILL error: " + e);
+        }
+    }
+
     private void handlePortMessage(JSONObject msg, WebExtension.Port port) {
         String type = msg.optString("type", "");
 
@@ -413,6 +437,7 @@ public class MainActivity extends Activity {
                 statusText = "Portal logged out - tap red dot to sign in";
                 if (isPortalVisible) {
                     portalStatusLabel.setText("SRM Portal - Enter CAPTCHA & Login");
+                    sendAutofillIfSaved(port);
                 } else {
                     syncWanted = false;
                 }
@@ -441,11 +466,9 @@ public class MainActivity extends Activity {
                     capturedSections = 0;
                     htmlBundle.setLength(0);
 
-                    if (!isPortalVisible) {
-                        isPortalVisible = true;
-                        uiWebView.setVisibility(View.GONE);
-                        portalContainer.setVisibility(View.VISIBLE);
-                        ensureSessionAttached();
+                    // Redirect immediately to the Dashboard while 7-tab sync runs in background GeckoView
+                    if (isPortalVisible) {
+                        showDashboardView();
                     }
 
                     sendNavigateCommand(port, 0);
@@ -606,12 +629,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openPortal() {
-            runOnUiThread(() -> showPortalView(!isConnected));
+            runOnUiThread(() -> showPortalView(!isConnected, !isConnected));
         }
 
         @JavascriptInterface
         public void openPortalLogin() {
-            runOnUiThread(() -> showPortalView(true));
+            runOnUiThread(() -> showPortalView(true, true));
         }
 
         @JavascriptInterface
@@ -640,6 +663,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getDebugLog() {
             return latestDebugLog != null ? latestDebugLog : "";
+        }
+
+        @JavascriptInterface
+        public void saveCredentials(String username, String password) {
+            prefs.edit()
+                    .putString("saved_user", username != null ? username.trim() : "")
+                    .putString("saved_pass", password != null ? password : "")
+                    .apply();
+        }
+
+        @JavascriptInterface
+        public String getSavedNetId() {
+            return prefs.getString("saved_user", "");
         }
 
         @JavascriptInterface

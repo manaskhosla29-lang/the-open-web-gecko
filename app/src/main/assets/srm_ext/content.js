@@ -35,6 +35,30 @@
     );
   }
 
+  function autofillLogin(username, password) {
+    const u = document.getElementById("username") || document.querySelector('input[name="txtAN"]');
+    const p = document.getElementById("password") || document.querySelector('input[type="password"]');
+    const c = document.getElementById("captcha") || document.querySelector('input[name="ccode"]');
+    if (u && username && !u.dataset.owFilled) {
+      u.dataset.owFilled = "1";
+      u.value = username;
+      u.dispatchEvent(new Event("input", { bubbles: true }));
+      u.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    if (p && password && !p.dataset.owFilled) {
+      p.dataset.owFilled = "1";
+      p.value = password;
+      p.dispatchEvent(new Event("input", { bubbles: true }));
+      p.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    if (c && username) {
+      try {
+        c.focus();
+        c.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (e) {}
+    }
+  }
+
   function matchesStepMarker(step) {
     const main = document.getElementById("divMainDetails");
     const fullTxt = ((main ? main.innerText : "") + "\n" + (document.body ? document.body.innerText : "")).trim();
@@ -281,7 +305,9 @@
 
   function handleCommand(cmd) {
     if (!cmd || !cmd.action) return;
-    if (cmd.action === "NAVIGATE_FORM") {
+    if (cmd.action === "AUTOFILL") {
+      autofillLogin(cmd.username || "", cmd.password || "");
+    } else if (cmd.action === "NAVIGATE_FORM") {
       triggerNavigation(cmd.formId, cmd.step);
     } else if (cmd.action === "CAPTURE_SECTION") {
       waitAndCapture(cmd.step);
